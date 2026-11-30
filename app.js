@@ -12,10 +12,21 @@ const DEFAULT_CUSTOMERS = [
     phone: '9845012345',
     area: 'Near Ganapati Mandir',
     lang: 'kn-IN',
-    amount: 450,
+    amount: 340, // ₹340 credit from scenario 1; drops to ₹140 on ₹200 payment
+    status: 'soon',
+    dueInDays: 3,
+    lastUpdated: 'Today'
+  },
+  {
+    id: 'cust-10',
+    name: 'Sunita Naik',
+    phone: '9845987654',
+    area: 'Shahapur / Vadgaon',
+    lang: 'kn-IN',
+    amount: 620,
     status: 'late',
-    daysOverdue: 14,
-    lastUpdated: 'Today, 9:15 AM'
+    daysOverdue: 12,
+    lastUpdated: 'Yesterday'
   },
   {
     id: 'cust-2',
@@ -108,12 +119,12 @@ const DEFAULT_CUSTOMERS = [
 // ─── Local State Management ──────────────────────────────────────────────────
 class KiranaKhataStore {
   constructor() {
-    this.storageKey = 'kirana_khata_customers_v1';
+    this.storageKey = 'kirana_khata_customers_v2';
     this.greetingKey = 'kirana_khata_owner_greeting_v1';
     this.langKey = 'kirana_khata_preferred_lang_v1';
     this.customers = this.loadCustomers();
     this.currentFilter = 'all';
-    this.currentLang = localStorage.getItem(this.langKey) || 'kn-IN';
+    this.currentLang = localStorage.getItem(this.langKey) || 'hi-IN';
     this.lastAction = null; // For Undo
     this.undoTimeout = null;
   }
@@ -121,7 +132,24 @@ class KiranaKhataStore {
   loadCustomers() {
     try {
       const saved = localStorage.getItem(this.storageKey);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const list = JSON.parse(saved);
+        if (!list.find((c) => c.name.includes('Naik'))) {
+          list.push({
+            id: 'cust-10',
+            name: 'Sunita Naik',
+            phone: '9845987654',
+            area: 'Shahapur / Vadgaon',
+            lang: 'kn-IN',
+            amount: 620,
+            status: 'late',
+            daysOverdue: 12,
+            lastUpdated: 'Yesterday'
+          });
+          this.saveCustomers(list);
+        }
+        return list;
+      }
     } catch (e) {
       console.warn('Storage read failed', e);
     }
@@ -398,17 +426,75 @@ const SpeechReplies = {
     }
   },
 
-  confirmJama(name, amount) {
+  confirmJama(name, amount, remainingBalance = null) {
     const lang = store.currentLang;
+    const firstName = name.split(' ')[0];
+
     if (lang === 'kn-IN') {
-      this.speak(`${name} ಅವರಿಂದ ${amount} ರೂಪಾಯಿ ಜಮಾ ಮಾಡಲಾಗಿದೆ.`, 'kn-IN');
+      if (remainingBalance !== null && remainingBalance > 0) {
+        this.speak(`${firstName} ಅವರಿಂದ ${amount} ರೂಪಾಯಿ ಜಮಾ. ಈಗಿನ ಬಾಕಿ ${remainingBalance} ರೂಪಾಯಿ.`, 'kn-IN');
+      } else if (remainingBalance === 0) {
+        this.speak(`${firstName} ಅವರಿಂದ ${amount} ರೂಪಾಯಿ ಜಮಾ. ಪೂರ್ಣ ಖಾತೆ ಚುಕ್ತಾ ಆಗಿದೆ!`, 'kn-IN');
+      } else {
+        this.speak(`${name} ಅವರಿಂದ ${amount} ರೂಪಾಯಿ ಜಮಾ ಮಾಡಲಾಗಿದೆ.`, 'kn-IN');
+      }
     } else if (lang === 'mr-IN') {
-      this.speak(`${name} यांच्याकडून ${amount} रुपये जमा झाले.`, 'mr-IN');
+      if (remainingBalance !== null && remainingBalance > 0) {
+        this.speak(`${firstName} यांच्याकडून ${amount} रुपये जमा झाले. आता ${remainingBalance} रुपये बाकी आहेत.`, 'mr-IN');
+      } else if (remainingBalance === 0) {
+        this.speak(`${firstName} यांच्याकडून ${amount} रुपये जमा झाले. पूर्ण खातं चुकतं झालं!`, 'mr-IN');
+      } else {
+        this.speak(`${name} यांच्याकडून ${amount} रुपये जमा झाले.`, 'mr-IN');
+      }
     } else if (lang === 'ta-IN') {
-      this.speak(`${name} அவரிடமிருந்து ${amount} ரூபாய் வரவு வைக்கப்பட்டது.`, 'ta-IN');
+      if (remainingBalance !== null && remainingBalance > 0) {
+        this.speak(`${firstName} அவரிடமிருந்து ${amount} ரூபாய் வரவு. மீதி ${remainingBalance} ரூபாய் உள்ளது.`, 'ta-IN');
+      } else {
+        this.speak(`${name} அவரிடமிருந்து ${amount} ரூபாய் வரவு வைக்கப்பட்டது.`, 'ta-IN');
+      }
     } else {
-      this.speak(`${name} से ${amount} रुपये जमा प्राप्त हुए।`, 'hi-IN');
+      if (remainingBalance !== null && remainingBalance > 0) {
+        this.speak(`${firstName} से ${amount} रुपये जमा प्राप्त हुए। अब बाकी ${remainingBalance} रुपये है।`, 'hi-IN');
+      } else if (remainingBalance === 0) {
+        this.speak(`${firstName} से ${amount} रुपये जमा हुए। पूरा हिसाब चुकता हो गया!`, 'hi-IN');
+      } else {
+        this.speak(`${name} से ${amount} रुपये जमा प्राप्त हुए।`, 'hi-IN');
+      }
     }
+  },
+
+  speakNeighborReminder(customer) {
+    const lang = customer.lang || store.currentLang;
+    const firstName = customer.name.split(' ')[0];
+    const amount = customer.amount;
+
+    let text = '';
+    if (lang === 'kn-IN') {
+      text = `ನಮಸ್ಕಾರ ${firstName} ಅವರೇ, ನಾನು ನಿಮ್ಮ ರಮೇಶ್ ಕಿರಾಣಾ ಅಂಗಡಿಯಿಂದ. ನಿಮ್ಮ ಕಿರಾಣಾ ಉದ್ಧಾರ ₹${amount} ಆಗಿದೆ. ಬಿಡುವಾದಾಗ ಅಂಗಡಿಗೆ ಬಂದು ಕೊಡಿ, ಪರವಾಗಿಲ್ಲ. ಧನ್ಯವಾದಗಳು.`;
+    } else if (lang === 'mr-IN') {
+      text = `नमस्कार ${firstName} ताई, मी रमेश किराणा बेळगावमधून. आपली ₹${amount} उधारी बाकी आहे. जेव्हा सवड मिळेल तेव्हा येऊन द्या, काही घाई नाही. धन्यवाद.`;
+    } else if (lang === 'ta-IN') {
+      text = `வணக்கம் ${firstName} அவர்களே, ரமேஷ் கிரானா கடையிலிருந்து. தங்களின் மளிகை பாக்கி தொகை ₹${amount} உள்ளது. வசதிப்படும் போது செலுத்துமாறு கேட்டுக்கொள்கிறோம். நன்றி.`;
+    } else {
+      text = `नमस्ते ${firstName} जी, मैं रमेश किराना बेलगावी से बोल रहा हूँ। आपका ₹${amount} का हिसाब बाकी है। जब भी फुरसत मिले, आकर दे दीजिएगा। कोई जल्दी नहीं। धन्यवाद।`;
+    }
+
+    const scriptBody = document.getElementById('reminderScriptBody');
+    if (scriptBody) scriptBody.textContent = `"${text}"`;
+
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = lang;
+    utterance.rate = 0.88; // Gentle neighborly pace
+    utterance.pitch = 1.0;
+
+    const voices = window.speechSynthesis.getVoices();
+    const match = voices.find((v) => v.lang.startsWith(lang.split('-')[0]));
+    if (match) utterance.voice = match;
+
+    window._activeUtterance = utterance;
+    window.speechSynthesis.speak(utterance);
   },
 
   speakCustomerReminder(customer) {
@@ -448,6 +534,8 @@ class VoiceRecognitionEngine {
     this.currentLang = store.currentLang;
     this.pendingAction = null;
     this.isAwaitingConfirmation = false;
+    this.isAwaitingDisambiguation = false;
+    this.pendingDisambig = null;
     this.setupRecognition();
   }
 
@@ -727,11 +815,215 @@ class VoiceRecognitionEngine {
     SpeechReplies.speak(cancelMsgs[store.currentLang] || 'Discarded. Nothing saved.', store.currentLang);
   }
 
+  handleLedgerQuery(text) {
+    const pendingCustomers = store.customers.filter((c) => c.amount > 0);
+    store.currentFilter = 'all';
+    renderAll();
+
+    const count = pendingCustomers.length;
+    const total = pendingCustomers.reduce((sum, c) => sum + c.amount, 0);
+    const topNames = pendingCustomers.slice(0, 3).map((c) => `${c.name.split(' ')[0]} (₹${c.amount})`).join(', ');
+
+    const pill = document.getElementById('voiceQueryPill');
+    const pillText = document.getElementById('voiceQueryText');
+    if (pill && pillText) {
+      pill.style.display = 'flex';
+      pillText.textContent = `इस हफ्ते ${count} ग्राहकों का ₹${total.toLocaleString('en-IN')} बाकी है (${topNames})`;
+    }
+
+    SoundManager.playSuccessTone();
+    updateVoiceUIState(false, `📋 ${count} Customers Pending: ₹${total.toLocaleString('en-IN')}`);
+
+    const replies = {
+      'hi-IN': `इस हफ्ते ${count} ग्राहकों का पैसा बाकी है: ${pendingCustomers.slice(0, 3).map(c => c.name.split(' ')[0]).join(', ')}। कुल ${total.toLocaleString('en-IN')} रुपये। पूरी लिस्ट स्क्रीन पर है।`,
+      'kn-IN': `ಈ ವಾರ ${count} ಗ್ರಾಹಕರ ಬಾಕಿ ಇದೆ: ${pendingCustomers.slice(0, 3).map(c => c.name.split(' ')[0]).join(', ')}. ಒಟ್ಟು ₹${total.toLocaleString('en-IN')}. ಪೂರ್ಣ ಪಟ್ಟಿ ಇಲ್ಲಿದೆ.`,
+      'mr-IN': `ह्या आठवड्यात ${count} ग्राहकांचे पैसे बाकी आहेत: ${pendingCustomers.slice(0, 3).map(c => c.name.split(' ')[0]).join(', ')}. एकूण ₹${total.toLocaleString('en-IN')}. पूर्ण यादी स्क्रीनवर आहे.`,
+      'ta-IN': `இந்த வாரம் ${count} வாடிக்கையாளர்கள் பாக்கி வைத்துள்ளனர்: ${pendingCustomers.slice(0, 3).map(c => c.name.split(' ')[0]).join(', ')}. மொத்தம் ₹${total.toLocaleString('en-IN')}.`
+    };
+
+    SpeechReplies.speak(replies[store.currentLang] || replies['hi-IN'], store.currentLang);
+
+    // Highlight all pending customer cards on screen
+    pendingCustomers.forEach((c) => {
+      const card = document.getElementById(`card-${c.id}`);
+      if (card) {
+        card.style.transition = 'background-color 0.4s ease';
+        card.style.backgroundColor = '#FCF6E9';
+        setTimeout(() => { card.style.backgroundColor = '#FFFFFF'; }, 2500);
+      }
+    });
+  }
+
+  openNeighborReminder(customer) {
+    const modal = document.getElementById('reminderPreviewModal');
+    const subtitle = document.getElementById('reminderModalSubtitle');
+    const badgeText = document.getElementById('reminderVoiceBadgeText');
+
+    if (subtitle) {
+      const langNames = {
+        'kn-IN': 'ಕನ್ನಡ',
+        'hi-IN': 'हिंदी',
+        'mr-IN': 'मराठी',
+        'ta-IN': 'தமிழ்'
+      };
+      subtitle.textContent = `${customer.name} • In her language (${langNames[customer.lang] || 'ಕನ್ನಡ'})`;
+    }
+
+    const hasCustomGreeting = !!localStorage.getItem(store.greetingKey);
+    if (badgeText) {
+      badgeText.textContent = hasCustomGreeting
+        ? "🎙️ Ramesh's Own Recorded Voice • Neighbor Friendly"
+        : "🔊 Warm Neighbor Voice Preview • Gentle & Respectful";
+    }
+
+    if (modal) modal.classList.add('open');
+    SoundManager.playStartListenTone();
+    updateVoiceUIState(false, `Playing reminder for ${customer.name}...`);
+
+    SpeechReplies.speakNeighborReminder(customer);
+  }
+
+  promptDisambiguation(candidates, rawTranscript, normalizedText, pendingData = {}) {
+    this.isAwaitingDisambiguation = true;
+    this.pendingDisambig = {
+      candidates,
+      rawTranscript,
+      normalizedText,
+      amount: pendingData.amount || this.parseAmount(normalizedText),
+      isJama: pendingData.isJama || /(diye|diya|de diya|jama|jam|paid)/i.test(normalizedText),
+      isReminder: pendingData.isReminder || /(yaad dilao|yad dilao|remind|reminder|nenapisi|aathvan)/i.test(normalizedText)
+    };
+
+    const modal = document.getElementById('disambiguationModal');
+    const listEl = document.getElementById('disambigCandidatesList');
+    if (listEl) {
+      listEl.innerHTML = candidates
+        .map(
+          (c) => `
+        <button class="disambig-candidate-card" onclick="voiceEngine.resolveDisambiguation('${c.id}')">
+          <div>
+            <div class="candidate-name">${c.name}</div>
+            <div class="candidate-meta">${c.area} • ${c.phone}</div>
+          </div>
+          <div class="candidate-amount">₹${c.amount}</div>
+        </button>
+      `
+        )
+        .join('');
+    }
+
+    if (modal) modal.classList.add('open');
+    SoundManager.playStartListenTone();
+
+    const spokenPrompt = {
+      'hi-IN': 'कौन सी सुनीता? पाटिल या नाईक?',
+      'kn-IN': 'ಯಾವ ಸುನಿತಾ? ಪಾಟೀಲ್ ಅಥವಾ ನಾಯ್ಕ್?',
+      'mr-IN': 'कोणती सुनीता? पाटील की नाईक?',
+      'ta-IN': 'எந்த சுனிதா? பாட்டீல் அல்லது நாயக்?'
+    };
+    const questionText = spokenPrompt[store.currentLang] || spokenPrompt['hi-IN'];
+    const disambigPromptEl = document.getElementById('disambigSpokenText');
+    if (disambigPromptEl) disambigPromptEl.textContent = `"${questionText}"`;
+
+    updateVoiceUIState(true, questionText);
+    SpeechReplies.speak(questionText, store.currentLang, () => {
+      updateVoiceUIState(true, 'Ramesh, say "Patil" or "Naik"...');
+      try {
+        if (this.recognition && !this.isListening) {
+          this.setupRecognition();
+          this.recognition.start();
+        }
+      } catch (err) {}
+    });
+  }
+
+  resolveDisambiguation(customerId) {
+    this.isAwaitingDisambiguation = false;
+    const modal = document.getElementById('disambiguationModal');
+    if (modal) modal.classList.remove('open');
+
+    const cust = store.customers.find((c) => c.id === customerId);
+    if (!cust) return;
+
+    const data = this.pendingDisambig;
+    this.pendingDisambig = null;
+
+    if (data && data.isReminder) {
+      this.openNeighborReminder(cust);
+    } else if (data && data.amount > 0) {
+      if (data.isJama) {
+        const updated = store.addJama(cust.id, data.amount);
+        SpeechReplies.confirmJama(cust.name, data.amount, updated.amount);
+        SoundManager.playSuccessTone();
+        updateVoiceUIState(false, `✓ ${cust.name}: Received ₹${data.amount} Jama • Balance drops to ₹${updated.amount}`);
+        renderAll();
+        highlightCustomerCard(cust.id);
+      } else {
+        const dueDate = this.parseDueDate(data.normalizedText || '');
+        this.pendingAction = {
+          customer: cust,
+          amount: data.amount,
+          type: 'udhaar',
+          dueDate: dueDate,
+          rawTranscript: data.rawTranscript
+        };
+        this.promptForConfirmation(this.pendingAction);
+      }
+    } else {
+      openActionSheet(cust.id);
+    }
+  }
+
+  handleNoisyShopFallback(rawTranscript) {
+    SoundManager.playErrorTone();
+    updateVoiceUIState(false, 'ದೊಡ್ಡ ಬಟನ್ ಬಳಸಿ / बोलिए या बटन दबाएं');
+    const banner = document.getElementById('noisyShopBanner');
+    if (banner) banner.style.display = 'block';
+
+    const msgs = {
+      'hi-IN': 'दुकान में शोर है, समझ नहीं आया। फिर से बोलिए या नीचे बड़े बटन दबाएं।',
+      'kn-IN': 'ಅಂಗಡಿಯಲ್ಲಿ ಗದ್ದಲವಿದೆ, ಮತ್ತೆ ಹೇಳಿ ಅಥವಾ ಕೆಳಗಿನ ಬಟನ್ ಒತ್ತಿ.',
+      'mr-IN': 'दुकानात आवाज आहे, पुन्हा बोला किंवा खालील मोठे बटण दाबा.',
+      'ta-IN': 'கடையின் சத்தத்தால் கேட்கவில்லை. மீண்டும் சொல்லுங்கள் அல்லது பொத்தானை அழுத்தவும்.'
+    };
+    SpeechReplies.speak(msgs[store.currentLang] || msgs['hi-IN'], store.currentLang);
+  }
+
+  handleNoisyQuickAction(customerName, amount, type) {
+    const cust = store.customers.find((c) => c.name.toLowerCase().includes(customerName.toLowerCase().split(' ')[0])) || store.customers[0];
+    if (type === 'jama') {
+      const updated = store.addJama(cust.id, amount);
+      SpeechReplies.confirmJama(cust.name, amount, updated.amount);
+      updateVoiceUIState(false, `✓ ${cust.name}: ₹${amount} Jama • Balance drops to ₹${updated.amount}`);
+    } else {
+      store.addUdhaar(cust.id, amount);
+      SpeechReplies.confirmUdhaar(cust.name, amount);
+      updateVoiceUIState(false, `✓ ${cust.name}: +₹${amount} Udhaar`);
+    }
+    SoundManager.playSuccessTone();
+    renderAll();
+    highlightCustomerCard(cust.id);
+    const banner = document.getElementById('noisyShopBanner');
+    if (banner) banner.style.display = 'none';
+  }
+
   processVoiceCommand(rawTranscript) {
     const text = this.normalizeNumerals(rawTranscript.toLowerCase().trim());
     console.log('Processing voice command (normalized):', text);
 
-    // 0. Verification Safety Gate: If awaiting confirmation, listen for owner's response
+    // 0a. Disambiguation answer check ("Patil" vs "Naik")
+    if (this.isAwaitingDisambiguation && this.pendingDisambig) {
+      if (/(patil|paatil|पाटिल|पाटील|ಪಾಟೀಲ್|பாட்டீல்)/i.test(text)) {
+        this.resolveDisambiguation('cust-1');
+        return;
+      }
+      if (/(naik|nayak|naika|नाईक|नायक|ನಾಯ್ಕ್|ನಾಯಕ|நாயக்)/i.test(text)) {
+        this.resolveDisambiguation('cust-10');
+        return;
+      }
+    }
+
+    // 0b. Verification Safety Gate: If awaiting confirmation, listen for owner's response
     if (this.isAwaitingConfirmation && this.pendingAction) {
       const isAffirmative = /(haan|ha|haa|yes|theek|sahi|kar do|jod do|save|houdu|howdu|sari|ho|aam|aama|seri|ಹಾ|ಹೌದು|ಸರಿ|हाँ|हां|सही|ठीक|जोड़|हो|होय|ஆம்|சரி)/i.test(text);
       const isNegative = /(nahi|na|no|mat|cancel|galat|beda|bedi|nako|venda|ಬೇಡ|ಇಲ್ಲ|नहीं|नको|गलत|இல்லை|வேண்டாம்)/i.test(text);
@@ -745,47 +1037,94 @@ class VoiceRecognitionEngine {
       }
     }
 
-    // 1. Extract Amount
+    // 1. Check for Ledger Voice Query: "Is hafte kiska paisa baaki hai?"
+    const isLedgerQuery = /(is hafte kiska|kiska paisa|kiska baki|kiska baaki|kisko dena|kiske paise|baki khata|kon baaki|yaara baki|kiska udhaar|who owes|whose money|pending list|कोणाचे पैसे|कोणाची उधारी|किसका पैसा|किसका बाकी|ಯಾರ ಬಾಕಿ|ಯಾರ ದುಡ್ಡು|யார் பாக்கி)/i.test(text);
+    if (isLedgerQuery) {
+      this.handleLedgerQuery(text);
+      return;
+    }
+
+    // 2. Check for Customer Reminder Voice Command: "Sunita ko yaad dilao"
+    const isReminderCmd = /(yaad dilao|yad dilao|remind|reminder|nenapisi|aathvan|aathvan kara|ninaivoottu|ನೆನಪಿಸಿ|याद दिलाओ|आठवण|நினைவூட்டு)/i.test(text);
+    if (isReminderCmd) {
+      const matched = this.matchCustomer(text);
+      if (matched && matched.isAmbiguous) {
+        this.promptDisambiguation(matched.candidates, rawTranscript, text, { isReminder: true });
+        return;
+      }
+      const targetCustomer = (matched && !matched.isAmbiguous) ? matched : (store.customers.find((c) => c.name.includes('Sunita')) || store.customers[0]);
+      this.openNeighborReminder(targetCustomer);
+      return;
+    }
+
+    // 3. Extract Amount (with colloquial Indian numbers like "Sava do sau" = 225)
     const amount = this.parseAmount(text);
 
-    // 2. Determine Action Type (Udhaar vs Jama) across all 4 languages
-    const isJama = /(jama|jam|paid|vapas|wapas|mil|aaya|diya|de diya|bhedtu|credit|received|पಾವತಿ|ಜಮಾ|ವಾಪಸ್|जमा|चुका|आले|दिले|मिला|पे|पेड|पावती|वसूल|வரவு|ஜமா|செலுத்தினார்|கொடுத்தார்)/i.test(text);
+    // 4. Determine Action Type (Udhaar vs Jama) across all languages
+    const isJama = /(diye|diya|de diya|jama|jam|paid|vapas|wapas|mil|aaya|bhedtu|credit|received|ಪಾವತಿ|ಜಮಾ|ವಾಪಸ್|जमा|दिए|दिया|चुका|आले|दिले|मिला|पे|पेड|पावती|वसूल|வரவு|ஜமா|செலுத்தினார்|கொடுத்தார்)/i.test(text);
     const isUdhaar = /(udhaar|udhar|credit|baki|khata|kodu|dile|bill|saaman|samagri|mal|ಉದ್ಧಾರ|ಬಾಕಿ|ಸಾಮಾನು|उधार|बाकी|खाता|क्रेडिट|देना|दिला|दिले|सामान|கடன்|பாக்கி|உதார்|பில்|சாமான்கள்)/i.test(text) || !isJama;
 
-    // 3. Match Customer Name in English, Kannada, Devanagari (Hindi/Marathi), and Tamil
+    // 5. Match Customer Name in English, Kannada, Devanagari (Hindi/Marathi), and Tamil
     const matchedCustomer = this.matchCustomer(text);
 
+    if (matchedCustomer && matchedCustomer.isAmbiguous) {
+      // Scenario 3: Two customers with the same name -> "Which Sunita, Patil or Naik?"
+      this.promptDisambiguation(matchedCustomer.candidates, rawTranscript, text, { amount, isJama, isUdhaar });
+      return;
+    }
+
     if (matchedCustomer && amount > 0) {
-      // Voice Verification Gate: Never sneak a wrong entry in!
-      // Shows what it heard -> reads back name, amount, date -> waits for owner to say 'haan'
-      const dueDate = this.parseDueDate(text);
-      this.pendingAction = {
-        customer: matchedCustomer,
-        amount: amount,
-        type: isJama ? 'jama' : 'udhaar',
-        dueDate: dueDate,
-        rawTranscript: rawTranscript
-      };
-      this.promptForConfirmation(this.pendingAction);
+      if (isJama) {
+        // Scenario 1: "Sunita ne 200 diye. Done. Her balance drops to 140, and it tells him so."
+        const updated = store.addJama(matchedCustomer.id, amount);
+        SpeechReplies.confirmJama(matchedCustomer.name, amount, updated.amount);
+        SoundManager.playSuccessTone();
+        updateVoiceUIState(false, `✓ ${matchedCustomer.name}: Received ₹${amount} Jama • Balance drops to ₹${updated.amount}`);
+        renderAll();
+        highlightCustomerCard(matchedCustomer.id);
+      } else {
+        // Credit entry -> Voice Verification Safety Gate
+        const dueDate = this.parseDueDate(text);
+        this.pendingAction = {
+          customer: matchedCustomer,
+          amount: amount,
+          type: 'udhaar',
+          dueDate: dueDate,
+          rawTranscript: rawTranscript
+        };
+        this.promptForConfirmation(this.pendingAction);
+      }
     } else if (matchedCustomer && (!amount || amount === 0)) {
-      // If owner only says the customer's name, e.g. "Sunita" / "सुनीता" / "சுனிதா" -> Open 1-tap sheet immediately!
       openActionSheet(matchedCustomer.id);
       SoundManager.playSuccessTone();
       updateVoiceUIState(false, `Opening ${matchedCustomer.name}...`);
     } else {
-      SoundManager.playErrorTone();
-      updateVoiceUIState(false, `ಗುರುತಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ / पहचान नहीं हुई: "${rawTranscript}"`);
-      setTimeout(() => resetVoiceUI(), 3000);
+      this.handleNoisyShopFallback(rawTranscript);
     }
   }
 
   parseAmount(text) {
+    // 0. Colloquial Indian expressions
+    if (/(sava do sau|sawwa do sau|sawwa don she|सव्वा दोनशे|सवा दो सौ|ಸವಾ ಇನ್ನೂರು)/i.test(text)) return 225;
+    if (/(paune do sau|pawne don she|पौने दो सौ|पावणे दोनशे)/i.test(text)) return 175;
+    if (/(sava sau|sawwashe|सव्वाशे|सवा सौ|ಸವಾ ನೂರು)/i.test(text)) return 125;
+    if (/(paune sau|पौने सौ|पाऊणशे)/i.test(text)) return 75;
+    if (/(dhai sau|dhaisau|ढाई सौ|अडीचशे|adichshe)/i.test(text)) return 250;
+    if (/(dedh sau|dedhsau|डेढ़ सौ|दीडशे|didshe)/i.test(text)) return 150;
+    if (/(paune teen sau|पौने तीन सौ|पावणे तीनशे)/i.test(text)) return 275;
+    if (/(sava teen sau|सवा तीन सौ|सव्वा तीनशे)/i.test(text)) return 325;
+    if (/(sadhe teen sau|साढ़े तीन सौ|साडे तीनशे)/i.test(text)) return 350;
+    if (/(teen sau chalis|तीन सौ चालीस|मुन्नूर नलवत्तु)/i.test(text)) return 340;
+    if (/(paune char sau|पौने चार सौ)/i.test(text)) return 375;
+    if (/(sava char sau|सवा चार सौ)/i.test(text)) return 425;
+    if (/(sadhe char sau|साढ़े चार सौ)/i.test(text)) return 450;
+    if (/(sadhe panch sau|साढ़े पांच सौ)/i.test(text)) return 550;
+
     // 1. Check for normalized digits (e.g. 250, 100, 500)
     const numMatch = text.match(/\b\d+(\.\d+)?\b/);
     if (numMatch) return Math.round(parseFloat(numMatch[0]));
 
     // 2. Hindi & Marathi number words
-    if (text.includes('तीन सौ चालीस') || text.includes('teen sau chalis') || text.includes('मुन्नूर नलवत्तु')) return 340;
     if (text.includes('हजार') || text.includes('hazar') || text.includes('hazaar') || text.includes('एक हजार')) return 1000;
     if (text.includes('पांच सौ') || text.includes('पाचशे') || text.includes('paanch sau') || text.includes('panche')) return 500;
     if (text.includes('चार सौ') || text.includes('चारशे') || text.includes('char sau')) return 400;
@@ -840,6 +1179,27 @@ class VoiceRecognitionEngine {
   }
 
   matchCustomer(text) {
+    // 1. Check for Sunita (Patil vs Naik disambiguation)
+    const isSunita = /(sunita|suneeta|sunitha|sonita|ಸುನಿತಾ|ಸುನೀತಾ|सुनीता|सुनिता|சுனிதா|சுனீதா)/i.test(text);
+    if (isSunita) {
+      const isPatil = /(patil|paatil|पाटिल|पाटील|ಪಾಟೀಲ್|பாட்டீல்)/i.test(text);
+      const isNaik = /(naik|nayak|naika|नाईक|नायक|ನಾಯ್ಕ್|ನಾಯಕ|நாயக்)/i.test(text);
+
+      if (isPatil) {
+        return store.customers.find((c) => c.name.toLowerCase().includes('patil')) || store.customers[0];
+      }
+      if (isNaik) {
+        return store.customers.find((c) => c.name.toLowerCase().includes('naik')) || store.customers[0];
+      }
+      // Both Sunitas exist: trigger disambiguation
+      const candidates = store.customers.filter((c) => c.name.toLowerCase().startsWith('sunita'));
+      if (candidates.length > 1) {
+        return { isAmbiguous: true, candidates, baseName: 'Sunita' };
+      }
+      return candidates[0] || null;
+    }
+
+    // 2. Iterate other customers
     for (const cust of store.customers) {
       const firstName = cust.name.split(' ')[0].toLowerCase();
       const fullName = cust.name.toLowerCase();
@@ -1243,33 +1603,18 @@ function updateSimChips(lang) {
   const container = document.getElementById('voiceSimChips');
   if (!container) return;
 
-  const chipsData = {
-    'kn-IN': [
-      { text: 'Sunita ne 340 ka saaman liya, Sunday tak dega.', label: '🗣️ "Sunita ne 340 ka saaman liya, Sunday tak dega."', isDemo: true },
-      { text: 'ಸುನಿತಾ 340 ಸಾಮಾನು, ಭಾನುವಾರ ತನಕ', label: '🗣️ ಸುನಿತಾ 340 ಭಾನುವಾರ' },
-      { text: 'ಸುರೇಶ್ 100 ಜಮಾ', label: '🗣️ ಸುರೇಶ್ 100 ಜಮಾ' }
-    ],
-    'hi-IN': [
-      { text: 'Sunita ne 340 ka saaman liya, Sunday tak dega.', label: '🗣️ "Sunita ne 340 ka saaman liya, Sunday tak dega."', isDemo: true },
-      { text: 'सुनीता ने 340 का सामान लिया, संडे तक देगा', label: '🗣️ सुनीता 340 रविवार' },
-      { text: 'सुरेश 100 जमा', label: '🗣️ सुरेश 100 जमा' }
-    ],
-    'mr-IN': [
-      { text: 'Sunita ne 340 ka saaman liya, Sunday tak dega.', label: '🗣️ "Sunita ne 340 ka saaman liya, Sunday tak dega."', isDemo: true },
-      { text: 'सुनीताने 340 चा माल घेतला, रविवारी देईल', label: '🗣️ सुनीता 340 रविवारी' },
-      { text: 'सुरेश 100 जमा', label: '🗣️ सुरेश 100 जमा' }
-    ],
-    'ta-IN': [
-      { text: 'Sunita ne 340 ka saaman liya, Sunday tak dega.', label: '🗣️ "Sunita ne 340 ka saaman liya, Sunday tak dega."', isDemo: true },
-      { text: 'சுனிதா 340 சாமான்கள் கடன், ஞாயிறு வரை', label: '🗣️ சுனிதா 340 ஞாயிறு' },
-      { text: 'முருகன் 100 வரவு', label: '🗣️ முருகன் 100 வரவு' }
-    ]
-  };
+  const chips = [
+    { text: 'Sunita ne 340 ka saaman liya, Sunday tak dega.', label: '🗣️ "Sunita ne 340 ka saaman liya, Sunday tak dega."', isDemo: true },
+    { text: 'Sunita ne 200 diye.', label: '🗣️ "Sunita ne 200 diye" (Drops to 140)', isDemo: true },
+    { text: 'Is hafte kiska paisa baaki hai?', label: '🗣️ "Is hafte kiska paisa baaki hai?"', isDemo: true },
+    { text: 'Sunita 500', label: '🗣️ "Sunita 500" (Which Sunita, Patil or Naik?)', isDemo: true },
+    { text: 'Sava do sau', label: '🗣️ "Sava do sau" (225)', isDemo: true },
+    { text: 'Sunita ko yaad dilao', label: '🗣️ "Sunita ko yaad dilao" (Polite Reminder)', isDemo: true }
+  ];
 
-  const list = chipsData[lang] || chipsData['kn-IN'];
   container.innerHTML = `
-    <span class="sim-label">Quick Test:</span>
-    ${list.map((c) => `<button class="sim-chip ${c.isDemo ? 'demo-chip' : ''}" onclick="voiceEngine.processVoiceCommand('${c.text}')">${c.label}</button>`).join('')}
+    <span class="sim-label">Quick Voice Demo:</span>
+    ${chips.map((c) => `<button class="sim-chip ${c.isDemo ? 'demo-chip' : ''}" onclick="voiceEngine.processVoiceCommand('${c.text}')">${c.label}</button>`).join('')}
   `;
 }
 
@@ -1396,6 +1741,52 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.target.id === 'voiceConfirmModal') {
       voiceEngine.cancelPendingAction();
     }
+  });
+
+  // Disambiguation Modal Listeners ("Which Sunita, Patil or Naik?")
+  document.getElementById('disambigCloseBtn')?.addEventListener('click', () => {
+    document.getElementById('disambiguationModal').classList.remove('open');
+    voiceEngine.isAwaitingDisambiguation = false;
+  });
+
+  document.getElementById('disambiguationModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'disambiguationModal') {
+      document.getElementById('disambiguationModal').classList.remove('open');
+      voiceEngine.isAwaitingDisambiguation = false;
+    }
+  });
+
+  // Polite Neighbor Reminder Modal Listeners ("Sunita ko yaad dilao")
+  document.getElementById('reminderPreviewCloseBtn')?.addEventListener('click', () => {
+    document.getElementById('reminderPreviewModal').classList.remove('open');
+  });
+
+  document.getElementById('reminderPreviewModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'reminderPreviewModal') {
+      document.getElementById('reminderPreviewModal').classList.remove('open');
+    }
+  });
+
+  document.getElementById('btnPlayPoliteReminder')?.addEventListener('click', () => {
+    const cust = store.customers.find((c) => c.name.includes('Sunita')) || store.customers[0];
+    SpeechReplies.speakNeighborReminder(cust);
+  });
+
+  document.getElementById('btnSendWhatsAppPolite')?.addEventListener('click', () => {
+    const cust = store.customers.find((c) => c.name.includes('Sunita')) || store.customers[0];
+    sendWhatsAppReminder(cust.id);
+  });
+
+  // Ledger Query Pill Close
+  document.getElementById('queryCloseBtn')?.addEventListener('click', () => {
+    const pill = document.getElementById('voiceQueryPill');
+    if (pill) pill.style.display = 'none';
+  });
+
+  // Noisy Shop Banner Close
+  document.getElementById('noisyCloseBtn')?.addEventListener('click', () => {
+    const banner = document.getElementById('noisyShopBanner');
+    if (banner) banner.style.display = 'none';
   });
 
   // Secondary User Customer Reminder Buttons

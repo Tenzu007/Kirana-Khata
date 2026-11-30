@@ -1085,3 +1085,286 @@ body {
   font-size: 12px;
   opacity: 0.85;
 }
+
+/* ─── Header Motto Pill: "Bolo, Likho Nahi" ─── */
+.motto-pill {
+  background: #EBF1ED;
+  color: var(--primary-green);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--primary-green);
+}
+
+/* ─── Ledger Voice Query Result Pill ─── */
+.voice-query-pill {
+  margin: 10px 16px;
+  background: var(--primary-green);
+  color: #FFFFFF;
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  animation: fadeIn 0.3s ease;
+}
+
+.query-icon {
+  font-size: 20px;
+}
+
+.query-text {
+  font-size: 15px;
+  font-weight: 700;
+  flex: 1;
+}
+
+.query-close-btn {
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  color: #FFFFFF;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+/* ─── Disambiguation Modal (Same Name, Two People) ─── */
+.disambiguation-overlay {
+  z-index: 110;
+}
+
+.disambiguation-sheet {
+  background: var(--bg-warm);
+  border-top: 4px solid #D9A441;
+}
+
+.disambig-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--primary-green);
+}
+
+.disambig-subtitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.disambig-voice-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #FFF9E6;
+  border: 1.5px solid #D9A441;
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin: 10px 0;
+}
+
+.disambig-prompt-text {
+  font-size: 15px;
+  font-weight: 700;
+  color: #7A5300;
+}
+
+.disambig-candidates-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.disambig-candidate-card {
+  min-height: var(--touch-target); /* >= 56px */
+  background: #FFFFFF;
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: var(--shadow-sm);
+}
+
+.disambig-candidate-card:hover,
+.disambig-candidate-card:active {
+  border-color: var(--primary-green);
+  background: var(--primary-green-light);
+  transform: scale(0.98);
+}
+
+.candidate-name {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.candidate-meta {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.candidate-amount {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--status-late);
+}
+
+/* ─── Polite Neighbor Reminder Modal ─── */
+.reminder-preview-overlay {
+  z-index: 110;
+}
+
+.reminder-preview-sheet {
+  background: var(--bg-warm);
+  border-top: 4px solid var(--primary-green);
+}
+
+.reminder-modal-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--primary-green);
+}
+
+.reminder-modal-subtitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.neighbor-voice-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #EBF1ED;
+  border: 1px solid var(--primary-green);
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary-green);
+  margin: 10px 0;
+}
+
+.polite-script-card {
+  background: #FFFFFF;
+  border: 1.5px solid var(--border-subtle);
+  border-left: 4px solid var(--primary-green);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.script-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  margin-bottom: 6px;
+}
+
+.script-body {
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--text-main);
+  font-style: italic;
+}
+
+.reminder-preview-actions {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 12px;
+}
+
+.btn-play-polite {
+  background-color: var(--primary-green);
+  color: #FFFFFF;
+}
+
+.btn-wa-polite {
+  background-color: #25D366;
+  color: #FFFFFF;
+}
+
+/* ─── Noisy Shop 1-Tap Fallback Banner ─── */
+.noisy-shop-banner {
+  position: fixed;
+  bottom: 120px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 92%;
+  max-width: 450px;
+  background: #1C2420;
+  color: #FFFFFF;
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-lg);
+  z-index: 95;
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from { transform: translateX(-50%) translateY(40px); opacity: 0; }
+  to { transform: translateX(-50%) translateY(0); opacity: 1; }
+}
+
+.noisy-shop-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.noisy-close-btn {
+  background: transparent;
+  border: none;
+  color: #AAAAAA;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.noisy-shop-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.noisy-chip {
+  min-height: 44px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  color: #FFFFFF;
+  border-radius: var(--radius-full);
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.noisy-chip:active {
+  background: var(--primary-green);
+  transform: scale(0.96);
+}
+
+.noisy-chip.noisy-mic-retry {
+  background: #FFD43B;
+  color: #1C2420;
+  border-color: #FFD43B;
+  font-weight: 800;
+}

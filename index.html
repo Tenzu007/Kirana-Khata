@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="style.css?v=20261130_confirm_3">
+  <link rel="stylesheet" href="style.css?v=20261130_features_4">
   <script>
     // Instantly purge stale service worker caches so updates always take effect
     if ('serviceWorker' in navigator) {
@@ -46,6 +46,7 @@
           <div class="shop-owner-tag">
             <span class="dot"></span>
             <span>Ramesh Kirana • Belagavi</span>
+            <span class="motto-pill">Bolo, Likho Nahi</span>
           </div>
         </div>
 
@@ -89,6 +90,13 @@
         <span class="chip-badge" id="badgePaid">2</span>
       </button>
     </nav>
+
+    <!-- Ledger Voice Query Result Pill (e.g. "Is hafte kiska paisa baaki hai?") -->
+    <div class="voice-query-pill" id="voiceQueryPill" style="display: none;">
+      <span class="query-icon">📋</span>
+      <span class="query-text" id="voiceQueryText">इस हफ्ते 4 ग्राहकों के पैसे बाकी हैं</span>
+      <button class="query-close-btn" id="queryCloseBtn" aria-label="Close query">✕</button>
+    </div>
 
     <!-- Main List: Customer Cards -->
     <main class="ledger-list" id="customerList" role="list">
@@ -285,6 +293,101 @@
       </div>
     </div>
 
+    <!-- Disambiguation Modal: Two customers with the same name -->
+    <div class="action-modal-overlay disambiguation-overlay" id="disambiguationModal" role="dialog" aria-modal="true">
+      <div class="action-sheet disambiguation-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <div class="disambig-title">
+              <span>👥 Which Sunita?</span>
+            </div>
+            <div class="disambig-subtitle" id="disambigSubtitle">
+              कौन सी सुनीता? पाटिल या नाईक?
+            </div>
+          </div>
+          <button class="sheet-close-btn" id="disambigCloseBtn" aria-label="Cancel">✕</button>
+        </div>
+
+        <div class="disambig-voice-prompt">
+          <div class="speaker-icon-anim">🔊</div>
+          <div class="disambig-prompt-text" id="disambigSpokenText">
+            "Which Sunita, Patil or Naik? Say 'Patil' or 'Naik' or tap below:"
+          </div>
+        </div>
+
+        <!-- 2 Big Touch Targets for Candidates (Touch target >= 56px) -->
+        <div class="disambig-candidates-list" id="disambigCandidatesList">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Polite Neighbor Reminder Preview Modal -->
+    <div class="action-modal-overlay reminder-preview-overlay" id="reminderPreviewModal" role="dialog" aria-modal="true">
+      <div class="action-sheet reminder-preview-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <div class="reminder-modal-title">
+              <span>🌸 Neighbour Polite Reminder</span>
+            </div>
+            <div class="reminder-modal-subtitle" id="reminderModalSubtitle">
+              Sunita Patil • In her language (ಕನ್ನಡ)
+            </div>
+          </div>
+          <button class="sheet-close-btn" id="reminderPreviewCloseBtn" aria-label="Close">✕</button>
+        </div>
+
+        <!-- Ramesh Personal Voice Status Pill -->
+        <div class="neighbor-voice-badge">
+          <span class="badge-icon">🎙️</span>
+          <span class="badge-text" id="reminderVoiceBadgeText">Ramesh's Warm Voice Preview • Gentle & Polite</span>
+        </div>
+
+        <!-- Gentle Spoken Script Card -->
+        <div class="polite-script-card">
+          <div class="script-label">SPOKEN SCRIPT / ಹೇಳುವ ಮಾತು:</div>
+          <div class="script-body" id="reminderScriptBody">
+            "ನಮಸ್ಕಾರ ಸುನಿತಾ ಅವರೇ, ನಾನು ನಿಮ್ಮ ರಮೇಶ್ ಕಿರಾಣಾ ಅಂಗಡಿಯಿಂದ. ನಿಮ್ಮ ಕಿರಾಣಾ ಉದ್ಧಾರ ₹140 ಆಗಿದೆ. ಬಿಡುವಾದಾಗ ಅಂಗಡಿಗೆ ಬಂದು ಕೊಡಿ, ಪರವಾಗಿಲ್ಲ. ಧನ್ಯವಾದಗಳು."
+          </div>
+        </div>
+
+        <!-- Actions: Play Gentle Audio & Send WhatsApp -->
+        <div class="reminder-preview-actions">
+          <button class="big-action-btn btn-play-polite" id="btnPlayPoliteReminder">
+            <span style="font-size: 24px;">▶</span>
+            <span>
+              <strong>Play Polite Reminder</strong>
+              <small>Never feels like a robot</small>
+            </span>
+          </button>
+          <button class="big-action-btn btn-wa-polite" id="btnSendWhatsAppPolite">
+            <span style="font-size: 24px;">💬</span>
+            <span>
+              <strong>WhatsApp</strong>
+              <small>Send to Sunita</small>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Noisy Shop 1-Tap Fallback Banner -->
+    <div class="noisy-shop-banner" id="noisyShopBanner" style="display: none;">
+      <div class="noisy-shop-header">
+        <span>📢 Shop noisy? 1-Tap quick actions (Never type):</span>
+        <button class="noisy-close-btn" id="noisyCloseBtn" aria-label="Close noisy banner">✕</button>
+      </div>
+      <div class="noisy-shop-buttons">
+        <button class="noisy-chip" onclick="voiceEngine.handleNoisyQuickAction('Sunita Patil', 100, 'udhaar')">+₹100 Udhaar</button>
+        <button class="noisy-chip" onclick="voiceEngine.handleNoisyQuickAction('Sunita Patil', 200, 'udhaar')">+₹200 Udhaar</button>
+        <button class="noisy-chip" onclick="voiceEngine.handleNoisyQuickAction('Sunita Patil', 100, 'jama')">✓ ₹100 Jama</button>
+        <button class="noisy-chip" onclick="voiceEngine.handleNoisyQuickAction('Sunita Patil', 200, 'jama')">✓ ₹200 Jama</button>
+        <button class="noisy-chip noisy-mic-retry" onclick="voiceEngine.toggle()">🎙️ Try Mic Again</button>
+      </div>
+    </div>
+
     <!-- 5-Second Undo Toast for Safety -->
     <div class="undo-toast" id="undoToast">
       <span id="undoToastText">Sunita: ₹250 Udhaar added</span>
@@ -292,6 +395,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261130_confirm_3"></script>
+  <script src="app.js?v=20261130_features_4"></script>
 </body>
 </html>
