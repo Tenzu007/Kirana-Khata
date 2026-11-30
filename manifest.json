@@ -1,0 +1,16 @@
+{
+  "name": "Kirana Khata - Voice Udhaar Ledger",
+  "short_name": "KiranaKhata",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF7F0",
+  "theme_color": "#2F4A3A",
+  "description": "Voice-first credit ledger for small Indian shopkeepers. Never type.",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='50' fill='%232F4A3A'/><text x='50' y='65' font-size='45' text-anchor='middle' fill='%23FAF7F0' font-family='serif'>ಕ</text></svg>",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="kn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2F4A3A">
+  <meta name="description" content="Voice-first credit (udhaar) ledger for small Indian shopkeepers. Never type.">
+  <link rel="manifest" href="manifest.json">
+  <title>Kirana Khata - Voice Udhaar Ledger</title>
+  
+  <!-- Serif font ONLY for the app name as required -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container" id="app">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="app-brand">
+          <div class="app-title">
+            <span>Kirana Khata</span>
+            <span class="kannada-sub" id="brandSubLang">ಕಿರಾಣಾ ಖಾತಾ</span>
+          </div>
+          <div class="shop-owner-tag">
+            <span class="dot"></span>
+            <span>Ramesh Kirana • Belagavi</span>
+          </div>
+        </div>
+
+        <!-- Language Switcher: Kannada (kn-IN), Hindi (hi-IN), Marathi (mr-IN) -->
+        <div class="lang-selector" role="group" aria-label="Select Voice Language">
+          <button class="lang-btn active" data-lang="kn-IN" title="Kannada (ಕನ್ನಡ)">ಕನ್ನಡ</button>
+          <button class="lang-btn" data-lang="hi-IN" title="Hindi (हिंदी)">हिंदी</button>
+          <button class="lang-btn" data-lang="mr-IN" title="Marathi (मराठी)">मराठी</button>
+        </div>
+      </div>
+
+      <!-- Quick Ledger Summary Pill -->
+      <div class="ledger-summary-card">
+        <div class="summary-item">
+          <span class="summary-label" id="lblTotalUdhaar">Total Udhaar</span>
+          <span class="summary-amount" id="totalUdhaarAmount">₹14,250</span>
+        </div>
+        <div class="summary-count" id="totalCustomerCount">
+          60 Customers • 8 Active
+        </div>
+      </div>
+    </header>
+
+    <!-- Filter Bar (Touch Target >= 56px) -->
+    <nav class="filter-bar" aria-label="Filter Customers">
+      <button class="filter-chip active" data-filter="all">
+        <span>All</span>
+        <span class="chip-badge" id="badgeAll">8</span>
+      </button>
+      <button class="filter-chip chip-late" data-filter="late">
+        <span>🔴 Late</span>
+        <span class="chip-badge" id="badgeLate">3</span>
+      </button>
+      <button class="filter-chip chip-soon" data-filter="soon">
+        <span>🟡 Soon</span>
+        <span class="chip-badge" id="badgeSoon">3</span>
+      </button>
+      <button class="filter-chip chip-paid" data-filter="paid">
+        <span>🟢 Paid</span>
+        <span class="chip-badge" id="badgePaid">2</span>
+      </button>
+    </nav>
+
+    <!-- Main List: Customer Cards -->
+    <main class="ledger-list" id="customerList" role="list">
+      <!-- Rendered dynamically via app.js -->
+    </main>
+
+    <!-- Bottom Voice Bar (Anchored for One-Handed Thumb Use) -->
+    <div class="bottom-voice-bar">
+      <div class="voice-bar-inner">
+        <!-- Live Speech Feedback Bubble -->
+        <div class="voice-feedback-bubble" id="voiceFeedback" style="display: none;">
+          <div class="voice-wave" id="voiceWave" style="display: none;">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <span id="voiceText">Listening to Ramesh...</span>
+        </div>
+
+        <!-- Giant Mic Button (78px diameter) -->
+        <button class="voice-mic-btn" id="micBtn" aria-label="Tap to speak credit or payment" title="Tap to speak">
+          <svg viewBox="0 0 24 24" id="micIcon">
+            <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+            <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+          </svg>
+        </button>
+
+        <div class="voice-hint-text" id="voiceHint">
+          Tap & Say: <strong>"Sunita 250 udhaar"</strong> or <strong>"Suresh 100 jama"</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1-Tap Action Sheet / Modal (Zero Typing) -->
+    <div class="action-modal-overlay" id="actionModal" role="dialog" aria-modal="true">
+      <div class="action-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <div class="sheet-customer-name" id="modalCustomerName">Sunita Patil</div>
+            <div style="font-size: 14px; color: var(--text-muted);" id="modalCustomerMeta">Near Ganapati Mandir • 9845012345</div>
+          </div>
+          <button class="sheet-close-btn" id="modalCloseBtn" aria-label="Close">✕</button>
+        </div>
+
+        <!-- Current Balance -->
+        <div style="display: flex; justify-content: space-between; align-items: baseline; background: var(--bg-warm); padding: 12px 18px; border-radius: var(--radius-md);">
+          <span style="font-size: 16px; font-weight: 600; color: var(--text-muted);">Current Due:</span>
+          <span class="customer-amount" id="modalCustomerBalance">₹450</span>
+        </div>
+
+        <!-- Quick 1-Tap Amount Grid (Touch Targets >= 56px for Noisy Shop fallback) -->
+        <div class="quick-amount-label">Quick 1-Tap Amount:</div>
+        <div class="quick-amount-grid">
+          <button class="amount-chip" data-amount="50">+₹50</button>
+          <button class="amount-chip" data-amount="100">+₹100</button>
+          <button class="amount-chip selected" data-amount="200">+₹200</button>
+          <button class="amount-chip" data-amount="500">+₹500</button>
+          <button class="amount-chip" data-amount="1000">+₹1K</button>
+        </div>
+
+        <!-- Big Dual Actions: Udhaar vs Jama -->
+        <div class="dual-action-row">
+          <button class="big-action-btn big-btn-udhaar" id="btnModalAddUdhaar">
+            <span>+ ಉದ್ಧಾರ (Udhaar)</span>
+            <span class="sub-text">Add to Customer's Bill</span>
+          </button>
+          <button class="big-action-btn big-btn-jama" id="btnModalAddJama">
+            <span>✓ ಜಮಾ (Jama/Paid)</span>
+            <span class="sub-text">Received Payment</span>
+          </button>
+        </div>
+
+        <!-- Secondary User Feature: Spoken Customer Reminder & WhatsApp Voice -->
+        <div class="customer-reminder-box">
+          <div class="reminder-header">
+            <span>Customer Reminder (Sunita)</span>
+            <span id="customerLangBadge">Kannada (ಕನ್ನಡ)</span>
+          </div>
+
+          <div class="reminder-actions">
+            <!-- 1. Speaks aloud in customer's language using Web Speech Synthesis -->
+            <button class="reminder-btn" id="btnSpeakReminder">
+              <span>🔊</span>
+              <span>Speak Aloud</span>
+            </button>
+            <!-- 2. WhatsApp with pre-filled polite reminder in customer's mother tongue -->
+            <button class="reminder-btn btn-wa" id="btnWhatsAppReminder">
+              <span>💬</span>
+              <span>WhatsApp</span>
+            </button>
+          </div>
+
+          <!-- MediaRecorder Greeting Section (Ramesh's own recorded voice) -->
+          <div class="owner-greeting-section">
+            <div>
+              <strong style="font-size: 15px;">Owner Voice Greeting</strong>
+              <div style="font-size: 13px; color: var(--text-muted);" id="greetingStatusText">
+                "Namaskara, naan Ramesh Kirana dinda..."
+              </div>
+            </div>
+            <div style="display: flex; gap: 6px;">
+              <button class="greeting-btn" id="btnPlayGreeting" title="Play greeting">▶ Play</button>
+              <button class="greeting-btn" id="btnRecordGreeting" title="Record greeting">● Record</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5-Second Undo Toast for Safety -->
+    <div class="undo-toast" id="undoToast">
+      <span id="undoToastText">Sunita: ₹250 Udhaar added</span>
+      <button class="undo-btn" id="undoBtn">UNDO (ರದ್ದು)</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
