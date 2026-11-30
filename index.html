@@ -17,6 +17,11 @@
 </head>
 <body>
   <div class="app-container" id="app">
+    <!-- Browser Compatibility Warning (Shown only if not opened in Chrome) -->
+    <div id="nonChromeBanner" style="display: none; background: #C0533F; color: #FFFFFF; padding: 10px 16px; font-size: 14px; font-weight: 700; text-align: center; border-radius: 0 0 12px 12px;">
+      ⚠️ Voice recognition requires <strong>Google Chrome</strong>. Please open this page in Chrome!
+    </div>
+
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
@@ -31,11 +36,12 @@
           </div>
         </div>
 
-        <!-- Language Switcher: Kannada (kn-IN), Hindi (hi-IN), Marathi (mr-IN) -->
+        <!-- Language Switcher: Kannada (kn-IN), Hindi (hi-IN), Marathi (mr-IN), Tamil (ta-IN) -->
         <div class="lang-selector" role="group" aria-label="Select Voice Language">
           <button class="lang-btn active" data-lang="kn-IN" title="Kannada (ಕನ್ನಡ)">ಕನ್ನಡ</button>
           <button class="lang-btn" data-lang="hi-IN" title="Hindi (हिंदी)">हिंदी</button>
           <button class="lang-btn" data-lang="mr-IN" title="Marathi (मराठी)">मराठी</button>
+          <button class="lang-btn" data-lang="ta-IN" title="Tamil (தமிழ்)">தமிழ்</button>
         </div>
       </div>
 
@@ -97,6 +103,14 @@
 
         <div class="voice-hint-text" id="voiceHint">
           Tap & Say: <strong>"Sunita 250 udhaar"</strong> or <strong>"Suresh 100 jama"</strong>
+        </div>
+
+        <!-- Quick 1-Tap Voice Test Chips (Instant fallback/testing) -->
+        <div class="voice-sim-chips" id="voiceSimChips">
+          <span class="sim-label">Quick Test:</span>
+          <button class="sim-chip demo-chip" onclick="voiceEngine.processVoiceCommand('Sunita ne 340 ka saaman liya, Sunday tak dega.')">🗣️ "Sunita ne 340 ka saaman liya, Sunday tak dega."</button>
+          <button class="sim-chip" onclick="voiceEngine.processVoiceCommand('Sunita 250 udhaar')">🗣️ Sunita 250 udhaar</button>
+          <button class="sim-chip" onclick="voiceEngine.processVoiceCommand('Suresh 100 jama')">🗣️ Suresh 100 jama</button>
         </div>
       </div>
     </div>
@@ -174,6 +188,86 @@
               <button class="greeting-btn" id="btnRecordGreeting" title="Record greeting">● Record</button>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Voice Readback & Confirmation Safety Gate (Zero Typing, Prevents Wrong Entries) -->
+    <div class="action-modal-overlay voice-confirm-overlay" id="voiceConfirmModal" role="dialog" aria-modal="true">
+      <div class="action-sheet confirm-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <div class="confirm-modal-title">
+              <span class="pulse-indicator"></span>
+              <span>Voice Verification Gate</span>
+            </div>
+            <div class="confirm-modal-subtitle" id="confirmModalSubtitle">
+              ಧ್ವನಿ ಪರಿಶೀಲನೆ • ध्वनि सत्यापन
+            </div>
+          </div>
+          <button class="sheet-close-btn" id="confirmCloseBtn" aria-label="Cancel">✕</button>
+        </div>
+
+        <!-- 1. What was heard (Raw Transcript Display) -->
+        <div class="heard-transcript-box">
+          <div class="heard-label">
+            <span>🗣️ HEARD / ಕೇಳಿಸಿದ್ದು / सुना गया:</span>
+          </div>
+          <div class="heard-text" id="confirmHeardText">
+            "Sunita ne 340 ka saaman liya, Sunday tak dega."
+          </div>
+        </div>
+
+        <!-- 2. Readback Breakdown Grid (Name, Amount at 28px bold, Date, Type) -->
+        <div class="confirm-details-grid">
+          <div class="confirm-detail-card">
+            <span class="detail-label">Customer / ಗ್ರಾಹಕ</span>
+            <span class="detail-val-customer" id="confirmCustomerName">Sunita Patil</span>
+          </div>
+          <div class="confirm-detail-card highlight-card">
+            <span class="detail-label">Amount / ಮೊತ್ತ</span>
+            <span class="detail-val-amount" id="confirmAmount">₹340</span>
+          </div>
+          <div class="confirm-detail-card">
+            <span class="detail-label">Promised Date / ದಿನಾಂಕ</span>
+            <span class="detail-val-date" id="confirmDueDate">Sunday (ಭಾನುವಾರ)</span>
+          </div>
+          <div class="confirm-detail-card">
+            <span class="detail-label">Action / ನಮೂದು</span>
+            <span class="detail-val-type" id="confirmActionType">🔴 Udhaar (ಉದ್ಧಾರ)</span>
+          </div>
+        </div>
+
+        <!-- 3. Spoken Prompt Indicator Banner -->
+        <div class="confirm-voice-prompt" id="confirmVoicePrompt">
+          <div class="speaker-icon-anim">🔊</div>
+          <div class="prompt-text-wrap">
+            <div class="prompt-main" id="confirmSpokenText">
+              "सुनीता, 340 रुपये, रविवार तक। क्या जोड़ दें? बोलिए 'हाँ'।"
+            </div>
+            <div class="prompt-sub" id="confirmSubHint">
+              Say <strong>"Haan"</strong> or tap below to save. Otherwise nothing is saved.
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Tactile Touch Targets >= 56px: Affirmative (Haan) vs Abort (Nahi) -->
+        <div class="confirm-actions-row">
+          <button class="big-confirm-btn btn-confirm-yes" id="btnConfirmYes">
+            <span class="confirm-btn-icon">✓</span>
+            <span class="confirm-btn-text">
+              <strong>हाँ / Yes / ಸರಿ</strong>
+              <small>Save to Khata</small>
+            </span>
+          </button>
+          <button class="big-confirm-btn btn-confirm-no" id="btnConfirmNo">
+            <span class="confirm-btn-icon">✕</span>
+            <span class="confirm-btn-text">
+              <strong>नहीं / Cancel / ಬೇಡ</strong>
+              <small>Discard (No Entry)</small>
+            </span>
+          </button>
         </div>
       </div>
     </div>

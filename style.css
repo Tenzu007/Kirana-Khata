@@ -121,11 +121,11 @@ body {
   background-color: #3B7A57;
 }
 
-/* Language selector pills (kn-IN, hi-IN, mr-IN) */
+/* Language selector pills (kn-IN, hi-IN, mr-IN, ta-IN) */
 .lang-selector {
   display: flex;
   background: #EAE6DD;
-  padding: 4px;
+  padding: 3px;
   border-radius: var(--radius-full);
   gap: 2px;
 }
@@ -133,14 +133,15 @@ body {
 .lang-btn {
   border: none;
   background: transparent;
-  padding: 6px 12px;
-  min-height: 40px;
+  padding: 6px 9px;
+  min-height: 38px;
   border-radius: var(--radius-full);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-muted);
   cursor: pointer;
   transition: all 0.2s ease;
+  white-space: nowrap;
 }
 
 .lang-btn.active {
@@ -806,7 +807,281 @@ body {
   font-size: 18px;
 }
 
+/* Quick 1-Tap Voice Test Chips */
+.voice-sim-chips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 10px;
+  margin-top: 4px;
+}
+
+.sim-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.sim-chip {
+  border: 1.5px dashed var(--primary-green);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--primary-green);
+  border-radius: var(--radius-full);
+  padding: 6px 12px;
+  min-height: 38px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.15s ease;
+}
+
+.sim-chip:active {
+  background: var(--primary-green);
+  color: #FFFFFF;
+  transform: scale(0.96);
+}
+
+.sim-chip.demo-chip {
+  background: #FFF9E6;
+  border: 2px solid #D9A441;
+  color: #1C2420;
+  font-weight: 800;
+}
+
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── Voice Readback & Confirmation Safety Gate Sheet ─── */
+.voice-confirm-overlay {
+  z-index: 105;
+}
+
+.confirm-sheet {
+  background: var(--bg-warm);
+  border-top: 4px solid var(--primary-green);
+  box-shadow: 0 -8px 32px rgba(47, 74, 58, 0.25);
+}
+
+.confirm-modal-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--primary-green);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.confirm-modal-subtitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.pulse-indicator {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: #25D366;
+  box-shadow: 0 0 0 rgba(37, 211, 102, 0.7);
+  animation: pulseGreen 1.6s infinite;
+}
+
+@keyframes pulseGreen {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.7); }
+  70% { transform: scale(1.1); box-shadow: 0 0 0 10px rgba(37, 211, 102, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(37, 211, 102, 0); }
+}
+
+/* Heard Transcript Box */
+.heard-transcript-box {
+  background: #FFFFFF;
+  border: 1.5px solid var(--border-subtle);
+  border-left: 4px solid var(--primary-green);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  margin: 12px 0 14px 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.heard-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.heard-text {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--primary-green);
+  font-style: italic;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+/* Structured Breakdown Grid */
+.confirm-details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.confirm-detail-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.confirm-detail-card.highlight-card {
+  background: var(--primary-green-light);
+  border: 1.5px solid var(--primary-green);
+}
+
+.detail-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.detail-val-customer {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-val-amount {
+  font-size: 28px; /* 28px bold as specified in design requirements */
+  font-weight: 800;
+  color: var(--primary-green);
+  line-height: 1.1;
+}
+
+.detail-val-date {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.detail-val-type {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--status-late);
+}
+
+/* Voice Readback Prompt Banner */
+.confirm-voice-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--primary-green);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.speaker-icon-anim {
+  font-size: 26px;
+  animation: bounceSpeaker 1.2s infinite ease-in-out;
+}
+
+@keyframes bounceSpeaker {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
+.prompt-text-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.prompt-main {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--primary-green);
+}
+
+.prompt-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Touch Targets >= 56px: Save (Haan) vs Discard (Nahi) */
+.confirm-actions-row {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 12px;
+}
+
+.big-confirm-btn {
+  min-height: var(--touch-target); /* >= 56px */
+  border-radius: var(--radius-md);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.big-confirm-btn:active {
+  transform: scale(0.97);
+}
+
+.btn-confirm-yes {
+  background-color: var(--primary-green);
+  color: #FFFFFF;
+  box-shadow: 0 4px 16px rgba(47, 74, 58, 0.3);
+}
+
+.btn-confirm-no {
+  background-color: #FAF7F0;
+  color: var(--status-late);
+  border: 2px solid var(--status-late);
+  box-shadow: 0 2px 8px rgba(192, 83, 63, 0.15);
+}
+
+.confirm-btn-icon {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.confirm-btn-text {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.2;
+}
+
+.confirm-btn-text strong {
+  font-size: 17px;
+}
+
+.confirm-btn-text small {
+  font-size: 12px;
+  opacity: 0.85;
 }

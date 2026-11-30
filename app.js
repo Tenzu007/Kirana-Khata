@@ -91,6 +91,17 @@ const DEFAULT_CUSTOMERS = [
     amount: 0,
     status: 'paid',
     lastUpdated: 'Paid yesterday'
+  },
+  {
+    id: 'cust-9',
+    name: 'Murugan Selvam',
+    phone: '9840123456',
+    area: 'Station Road',
+    lang: 'ta-IN',
+    amount: 550,
+    status: 'soon',
+    dueInDays: 4,
+    lastUpdated: 'Today'
   }
 ];
 
@@ -282,9 +293,10 @@ const SoundManager = {
 
 // ─── Multi-Language Speech Synthesis (Voice Replies & Customer Reminders) ─────
 const SpeechReplies = {
-  speak(text, lang = store.currentLang) {
+  speak(text, lang = store.currentLang, onEnd = null) {
     if (!('speechSynthesis' in window)) {
       console.warn('speechSynthesis not supported');
+      if (onEnd) onEnd();
       return;
     }
     window.speechSynthesis.cancel(); // Stop any pending speech
@@ -298,7 +310,37 @@ const SpeechReplies = {
     const match = voices.find((v) => v.lang.startsWith(lang.split('-')[0]));
     if (match) utterance.voice = match;
 
+    if (onEnd) {
+      utterance.onend = () => { onEnd(); };
+      utterance.onerror = () => { onEnd(); };
+    }
+
     window.speechSynthesis.speak(utterance);
+  },
+
+  readbackForConfirmation(action, onEnd) {
+    const lang = store.currentLang;
+    const firstName = action.customer.name.split(' ')[0];
+    const amount = action.amount;
+    const date = action.dueDate || 'Sunday';
+
+    let spokenText = '';
+    if (lang === 'hi-IN') {
+      spokenText = `${firstName}, ${amount} रुपये, ${date} तक। क्या जोड़ दें? बोलिए 'हाँ'।`;
+    } else if (lang === 'kn-IN') {
+      spokenText = `${firstName}, ${amount} ರೂಪಾಯಿ, ${date} ತನಕ. ಖಾತೆಗೆ ಸೇರಿಸಬೇಕೆ? 'ಹೌದು' ಅಥವಾ 'ಹಾ' ಅನ್ನಿ.`;
+    } else if (lang === 'mr-IN') {
+      spokenText = `${firstName}, ${amount} रुपये, ${date} पर्यंत. उधारी जोडायची का? 'हो' किंवा 'हा' म्हणा.`;
+    } else if (lang === 'ta-IN') {
+      spokenText = `${firstName}, ${amount} ரூபாய், ${date} வரை. கணக்கில் சேர்க்கலாமா? 'ஆம்' சொல்லுங்கள்.`;
+    } else {
+      spokenText = `${firstName}, ${amount} rupees, due by ${date}. Add to khata? Say 'Haan' or 'Yes'.`;
+    }
+
+    const spokenPromptEl = document.getElementById('confirmSpokenText');
+    if (spokenPromptEl) spokenPromptEl.textContent = `"${spokenText}"`;
+
+    this.speak(spokenText, lang, onEnd);
   },
 
   confirmUdhaar(name, amount) {
@@ -307,6 +349,8 @@ const SpeechReplies = {
       this.speak(`${name} ಅವರ ಖಾತೆಗೆ ${amount} ರೂಪಾಯಿ ಉದ್ಧಾರ ಸೇರಿಸಲಾಗಿದೆ.`, 'kn-IN');
     } else if (lang === 'mr-IN') {
       this.speak(`${name} यांच्या खात्यात ${amount} रुपये उधार जोडले गेले.`, 'mr-IN');
+    } else if (lang === 'ta-IN') {
+      this.speak(`${name} கணக்கில் ${amount} ரூபாய் கடன் சேர்க்கப்பட்டது.`, 'ta-IN');
     } else {
       this.speak(`${name} के खाते में ${amount} रुपये उधार जोड़ दिए गए।`, 'hi-IN');
     }
@@ -318,6 +362,8 @@ const SpeechReplies = {
       this.speak(`${name} ಅವರಿಂದ ${amount} ರೂಪಾಯಿ ಜಮಾ ಮಾಡಲಾಗಿದೆ.`, 'kn-IN');
     } else if (lang === 'mr-IN') {
       this.speak(`${name} यांच्याकडून ${amount} रुपये जमा झाले.`, 'mr-IN');
+    } else if (lang === 'ta-IN') {
+      this.speak(`${name} அவரிடமிருந்து ${amount} ரூபாய் வரவு வைக்கப்பட்டது.`, 'ta-IN');
     } else {
       this.speak(`${name} से ${amount} रुपये जमा प्राप्त हुए।`, 'hi-IN');
     }
@@ -338,6 +384,11 @@ const SpeechReplies = {
         `नमस्कार ${name} ताई, रमेश किराणा बेळगाव कडून. आपली उधारी ${amount} रुपये बाकी आहे. कृपया सोयीनुसार जमा करावी. धन्यवाद.`,
         'mr-IN'
       );
+    } else if (lang === 'ta-IN') {
+      this.speak(
+        `வணக்கம் ${name} அவர்களே, ரமேஷ் கிரானா கடையிலிருந்து. தங்களின் மளிகை பாக்கி தொகை ${amount} ரூபாய் உள்ளது. வசதிப்படும் போது செலுத்துமாறு கேட்டுக்கொள்கிறோம். நன்றி.`,
+        'ta-IN'
+      );
     } else {
       this.speak(
         `नमस्ते ${name} जी, रमेश किराना बेलगावी से। आपका किराना उधार ${amount} रुपये बाकी है। कृपया जल्द जमा करें। धन्यवाद।`,
@@ -353,6 +404,8 @@ class VoiceRecognitionEngine {
     this.recognition = null;
     this.isListening = false;
     this.currentLang = store.currentLang;
+    this.pendingAction = null;
+    this.isAwaitingConfirmation = false;
     this.setupRecognition();
   }
 
@@ -363,6 +416,12 @@ class VoiceRecognitionEngine {
       return;
     }
 
+    try {
+      if (this.recognition) {
+        this.recognition.abort();
+      }
+    } catch (_) {}
+
     this.recognition = new SpeechRecognition();
     this.recognition.continuous = false;
     this.recognition.interimResults = true;
@@ -372,7 +431,7 @@ class VoiceRecognitionEngine {
     this.recognition.onstart = () => {
       this.isListening = true;
       SoundManager.playStartListenTone();
-      updateVoiceUIState(true, 'ಮಾತನಾಡಿ / बोलिए...');
+      updateVoiceUIState(true, 'ಮಾತನಾಡಿ / बोलिए (Listening)...');
     };
 
     this.recognition.onresult = (event) => {
@@ -398,21 +457,41 @@ class VoiceRecognitionEngine {
     };
 
     this.recognition.onerror = (event) => {
-      console.warn('Speech recognition error:', event.error);
+      console.warn('Speech recognition error:', event.error, event);
       this.isListening = false;
 
-      // Automatic fallback: kn-IN or mr-IN fallback to hi-IN if unsupported
-      if (event.error === 'language-not-supported' && this.currentLang !== 'hi-IN') {
-        console.log(`Language ${this.currentLang} unsupported, falling back to hi-IN`);
-        this.currentLang = 'hi-IN';
-        this.recognition.lang = 'hi-IN';
-        updateVoiceUIState(false, 'Language fallback: Hindi (hi-IN)');
+      // Automatic fallback: kn-IN or mr-IN fallback to hi-IN -> en-IN
+      if (event.error === 'language-not-supported') {
+        const nextLang = this.currentLang === 'kn-IN' ? 'hi-IN' : this.currentLang === 'mr-IN' ? 'hi-IN' : 'en-IN';
+        console.log(`Language ${this.currentLang} unsupported, falling back to ${nextLang}`);
+        this.currentLang = nextLang;
+        store.setLang(nextLang);
+        updateVoiceUIState(true, `Auto-switched to ${nextLang}. Speak now...`);
+        setTimeout(() => {
+          try {
+            this.setupRecognition();
+            this.recognition.start();
+          } catch (e) {
+            console.warn('Fallback restart failed', e);
+          }
+        }, 500);
         return;
       }
 
       SoundManager.playErrorTone();
-      updateVoiceUIState(false, 'ಮತ್ತೆ ಹೇಳಿ (Say again)');
-      setTimeout(() => resetVoiceUI(), 2000);
+      let errorMsg = 'ಮತ್ತೆ ಹೇಳಿ (Say again)';
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        errorMsg = '⚠️ Mic blocked! Click 🔒 in address bar → Allow mic';
+      } else if (event.error === 'no-speech') {
+        errorMsg = 'No voice heard. Tap mic & speak clearly.';
+      } else if (event.error === 'network') {
+        errorMsg = '⚠️ Network error: Web Speech requires active internet.';
+      } else if (event.error === 'audio-capture') {
+        errorMsg = '⚠️ No microphone detected on this device.';
+      }
+
+      updateVoiceUIState(false, errorMsg);
+      setTimeout(() => resetVoiceUI(), 3500);
     };
 
     this.recognition.onend = () => {
@@ -425,117 +504,367 @@ class VoiceRecognitionEngine {
 
   setLanguage(lang) {
     this.currentLang = lang;
-    if (this.recognition) {
-      this.recognition.lang = lang;
-    }
+    this.setupRecognition();
   }
 
-  toggle() {
-    if (!this.recognition) {
-      alert('Speech Recognition is not available. Please test on Google Chrome for Android/Desktop.');
+  async toggle() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      updateVoiceUIState(false, '⚠️ Web Speech not supported. Use Chrome or tap speech test chips below.');
+      SoundManager.playErrorTone();
       return;
     }
 
     if (this.isListening) {
-      this.recognition.stop();
+      try {
+        this.recognition.stop();
+      } catch (_) {}
       this.isListening = false;
       resetVoiceUI();
-    } else {
-      try {
-        this.recognition.start();
-      } catch (e) {
-        console.warn('Speech recognition start failed', e);
+      return;
+    }
+
+    // Step 1: Pre-request mic permission via getUserMedia to trigger native Chrome prompt
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+      }
+    } catch (permErr) {
+      console.warn('Microphone permission check error:', permErr);
+      SoundManager.playErrorTone();
+      updateVoiceUIState(false, '⚠️ Mic Blocked! Click 🔒 in address bar → Allow Mic.');
+      return;
+    }
+
+    // Step 2: Start speech recognition safely
+    try {
+      this.setupRecognition();
+      this.recognition.start();
+    } catch (e) {
+      console.warn('Speech recognition start failed', e);
+      if (e.name === 'InvalidStateError') {
+        try { this.recognition.stop(); } catch (_) {}
+        setTimeout(() => {
+          try { this.recognition.start(); } catch (_) {}
+        }, 300);
+      } else {
+        updateVoiceUIState(false, '⚠️ Voice error. Tap mic again.');
       }
     }
   }
 
-  // ─── Belagavi Kannada-Hindi-Marathi Voice Command Parser ──────────────────────
+  // ─── Belagavi Multilingual Voice Command Parser (Kannada, Hindi, Marathi, Tamil, English) ───
+  normalizeNumerals(text) {
+    const devanagari = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+    const kannada = ['೦', '೧', '೨', '೩', '೪', '೫', '೬', '೭', '೮', '೯'];
+    const tamil = ['௦', '௧', '௨', '௩', '௪', '௫', '௬', '௭', '௮', '௯'];
+    let res = text;
+    for (let i = 0; i <= 9; i++) {
+      res = res.split(devanagari[i]).join(i.toString());
+      res = res.split(kannada[i]).join(i.toString());
+      res = res.split(tamil[i]).join(i.toString());
+    }
+    return res;
+  }
+
+  parseDueDate(text) {
+    if (/(sunday|ravivar|ravivara|bhanuvara|ravivari|रविवार|रवि|संडे|ಭಾನುವಾರ|ರವಿವಾರ|ஞாயிறு|ஞாயிற்றுக்கிழமை)/i.test(text)) {
+      return 'Sunday (रविवार / ಭಾನುವಾರ)';
+    }
+    if (/(monday|somvar|somvara|सोमवार|ಸೋಮವಾರ|திங்கள்)/i.test(text)) {
+      return 'Monday (सोमवार / ಸೋಮವಾರ)';
+    }
+    if (/(tuesday|mangalvar|mangalvara|मंगलवार|ಮಂಗಳವಾರ|செவ்வாய்)/i.test(text)) {
+      return 'Tuesday (मंगलवार / ಮಂಗಳವಾರ)';
+    }
+    if (/(wednesday|budhvar|budhvara|बुधवार|ಬುಧವಾರ|புதன்)/i.test(text)) {
+      return 'Wednesday (बुधवार / ಬುಧವಾರ)';
+    }
+    if (/(thursday|guruvar|guruvara|गुरुवार|ಗುರುವಾರ|வியாழன்)/i.test(text)) {
+      return 'Thursday (गुरुवार / ಗುರುವಾರ)';
+    }
+    if (/(friday|shukravar|shukravara|शुक्रवार|ಶುಕ್ರವಾರ|வெள்ளி)/i.test(text)) {
+      return 'Friday (शुक्रवार / ಶುಕ್ರವಾರ)';
+    }
+    if (/(saturday|shanivar|shanivara|शनिवार|ಶನಿವಾರ|சனி)/i.test(text)) {
+      return 'Saturday (शनिवार / ಶನಿವಾರ)';
+    }
+    if (/(kal|tomorrow|nale|naale|udya|कल|ನಾಳೆ|उद्या|நாளை)/i.test(text)) {
+      return 'Tomorrow (कल / ನಾಳೆ)';
+    }
+    if (/(parso|day after|nadaddu|parwa|परसों|ನಾಡದ್ದು|परवा)/i.test(text)) {
+      return 'In 2 Days (परसों / ನಾಡದ್ದು)';
+    }
+    return 'Sunday (रविवार / ಭಾನುವಾರ)';
+  }
+
+  promptForConfirmation(action) {
+    this.isAwaitingConfirmation = true;
+    this.pendingAction = action;
+
+    const modal = document.getElementById('voiceConfirmModal');
+    const heardTextEl = document.getElementById('confirmHeardText');
+    const nameEl = document.getElementById('confirmCustomerName');
+    const amountEl = document.getElementById('confirmAmount');
+    const dateEl = document.getElementById('confirmDueDate');
+    const typeEl = document.getElementById('confirmActionType');
+    const subHintEl = document.getElementById('confirmSubHint');
+
+    if (heardTextEl) heardTextEl.textContent = `"${action.rawTranscript}"`;
+    if (nameEl) nameEl.textContent = action.customer.name;
+    if (amountEl) amountEl.textContent = `₹${action.amount.toLocaleString('en-IN')}`;
+    if (dateEl) dateEl.textContent = action.dueDate;
+    if (typeEl) {
+      typeEl.textContent = action.type === 'jama' ? '🟢 Jama (Paid / ಜಮಾ)' : '🔴 Udhaar (Credit / ಉದ್ಧಾರ)';
+      typeEl.style.color = action.type === 'jama' ? 'var(--primary-green)' : 'var(--status-late)';
+    }
+
+    const hints = {
+      'kn-IN': 'ಹೇಳಿ <strong>"ಹೌದು / ಹಾ"</strong> ಅಥವಾ ಕೆಳಗೆ ಟ್ಯಾಪ್ ಮಾಡಿ. ಇಲ್ಲವಾದರೆ ಏನೂ ಸೇವ್ ಆಗುವುದಿಲ್ಲ.',
+      'hi-IN': 'बोलिए <strong>"हाँ"</strong> या नीचे टैप करें। नहीं तो कुछ भी सेव नहीं होगा।',
+      'mr-IN': 'म्हणा <strong>"हो / हा"</strong> किंवा खाली टॅप करा. अन्यथा काहीही नोंद होणार नाही.',
+      'ta-IN': 'சொல்லுங்கள் <strong>"ஆம்"</strong> அல்லது கீழே தட்டவும். இல்லையேல் சேமிக்கப்படாது.'
+    };
+    if (subHintEl) subHintEl.innerHTML = hints[store.currentLang] || hints['hi-IN'];
+
+    if (modal) modal.classList.add('open');
+    SoundManager.playStartListenTone();
+    updateVoiceUIState(true, `Reading back: ${action.customer.name} ₹${action.amount}...`);
+
+    SpeechReplies.readbackForConfirmation(action, () => {
+      // Once readback finishes, listen for Ramesh to say "Haan" / "Yes"
+      updateVoiceUIState(true, 'Ramesh, say "Haan" / "Yes" to confirm...');
+      try {
+        if (this.recognition && !this.isListening) {
+          this.recognition.start();
+        }
+      } catch (err) {
+        console.log('Voice confirmation listen start:', err);
+      }
+    });
+  }
+
+  confirmPendingAction() {
+    if (!this.pendingAction) return;
+
+    const action = this.pendingAction;
+    this.isAwaitingConfirmation = false;
+    this.pendingAction = null;
+    closeVoiceConfirmModal();
+
+    if (action.type === 'jama') {
+      store.addJama(action.customer.id, action.amount);
+      SpeechReplies.confirmJama(action.customer.name, action.amount);
+    } else {
+      store.addUdhaar(action.customer.id, action.amount);
+      action.customer.lastDueDate = action.dueDate;
+      SpeechReplies.confirmUdhaar(action.customer.name, action.amount);
+    }
+
+    SoundManager.playSuccessTone();
+    updateVoiceUIState(false, `✓ Saved: ${action.customer.name} ₹${action.amount}`);
+    renderAll();
+    highlightCustomerCard(action.customer.id);
+  }
+
+  cancelPendingAction() {
+    this.isAwaitingConfirmation = false;
+    this.pendingAction = null;
+    closeVoiceConfirmModal();
+
+    SoundManager.playErrorTone();
+    updateVoiceUIState(false, '✕ Discarded. Nothing saved to Khata.');
+
+    const cancelMsgs = {
+      'kn-IN': 'ರದ್ದುಮಾಡಲಾಗಿದೆ. ಯಾವುದೇ ನಮೂದು ಮಾಡಿಲ್ಲ.',
+      'hi-IN': 'रद्द कर दिया गया। कोई एंट्री नहीं जोड़ी गई।',
+      'mr-IN': 'रद्द केले गेले. कोणतीही नोंद झाली नाही.',
+      'ta-IN': 'ரத்து செய்யப்பட்டது. பதிவு செய்யப்படவில்லை.'
+    };
+    SpeechReplies.speak(cancelMsgs[store.currentLang] || 'Discarded. Nothing saved.', store.currentLang);
+  }
+
   processVoiceCommand(rawTranscript) {
-    const text = rawTranscript.toLowerCase().trim();
-    console.log('Processing voice command:', text);
+    const text = this.normalizeNumerals(rawTranscript.toLowerCase().trim());
+    console.log('Processing voice command (normalized):', text);
+
+    // 0. Verification Safety Gate: If awaiting confirmation, listen for owner's response
+    if (this.isAwaitingConfirmation && this.pendingAction) {
+      const isAffirmative = /(haan|ha|haa|yes|theek|sahi|kar do|jod do|save|houdu|howdu|sari|ho|aam|aama|seri|ಹಾ|ಹೌದು|ಸರಿ|हाँ|हां|सही|ठीक|जोड़|हो|होय|ஆம்|சரி)/i.test(text);
+      const isNegative = /(nahi|na|no|mat|cancel|galat|beda|bedi|nako|venda|ಬೇಡ|ಇಲ್ಲ|नहीं|नको|गलत|இல்லை|வேண்டாம்)/i.test(text);
+
+      if (isAffirmative) {
+        this.confirmPendingAction();
+        return;
+      } else if (isNegative) {
+        this.cancelPendingAction();
+        return;
+      }
+    }
 
     // 1. Extract Amount
     const amount = this.parseAmount(text);
 
-    // 2. Determine Action Type (Udhaar vs Jama)
-    const isJama = /(jama|jam|paid|vapas|wapas|mil|aaya|diya|de diya|bhedtu|ಪಾವತಿ|ಜಮಾ|ವಾಪಸ್|जमा|चुका)/i.test(text);
-    const isUdhaar = /(udhaar|udhar|credit|baki|khata|kodu|dile|ಉದ್ಧಾರ|ಬಾಕಿ|उधार)/i.test(text) || !isJama;
+    // 2. Determine Action Type (Udhaar vs Jama) across all 4 languages
+    const isJama = /(jama|jam|paid|vapas|wapas|mil|aaya|diya|de diya|bhedtu|credit|received|पಾವತಿ|ಜಮಾ|ವಾಪಸ್|जमा|चुका|आले|दिले|मिला|पे|पेड|पावती|वसूल|வரவு|ஜமா|செலுத்தினார்|கொடுத்தார்)/i.test(text);
+    const isUdhaar = /(udhaar|udhar|credit|baki|khata|kodu|dile|bill|saaman|samagri|mal|ಉದ್ಧಾರ|ಬಾಕಿ|ಸಾಮಾನು|उधार|बाकी|खाता|क्रेडिट|देना|दिला|दिले|सामान|கடன்|பாக்கி|உதார்|பில்|சாமான்கள்)/i.test(text) || !isJama;
 
-    // 3. Match Customer Name
+    // 3. Match Customer Name in English, Kannada, Devanagari (Hindi/Marathi), and Tamil
     const matchedCustomer = this.matchCustomer(text);
 
     if (matchedCustomer && amount > 0) {
-      if (isJama) {
-        store.addJama(matchedCustomer.id, amount);
-        SpeechReplies.confirmJama(matchedCustomer.name, amount);
-      } else {
-        store.addUdhaar(matchedCustomer.id, amount);
-        SpeechReplies.confirmUdhaar(matchedCustomer.name, amount);
-      }
-      SoundManager.playSuccessTone();
-      updateVoiceUIState(false, `✓ ${matchedCustomer.name}: ₹${amount} ${isJama ? 'Jama' : 'Udhaar'}`);
-      renderAll();
-      highlightCustomerCard(matchedCustomer.id);
+      // Voice Verification Gate: Never sneak a wrong entry in!
+      // Shows what it heard -> reads back name, amount, date -> waits for owner to say 'haan'
+      const dueDate = this.parseDueDate(text);
+      this.pendingAction = {
+        customer: matchedCustomer,
+        amount: amount,
+        type: isJama ? 'jama' : 'udhaar',
+        dueDate: dueDate,
+        rawTranscript: rawTranscript
+      };
+      this.promptForConfirmation(this.pendingAction);
     } else if (matchedCustomer && (!amount || amount === 0)) {
-      // If owner only says the customer's name, e.g. "Sunita" -> Open 1-tap sheet immediately!
+      // If owner only says the customer's name, e.g. "Sunita" / "सुनीता" / "சுனிதா" -> Open 1-tap sheet immediately!
       openActionSheet(matchedCustomer.id);
       SoundManager.playSuccessTone();
-      updateVoiceUIState(false, `Opening ${matchedCustomer.name}`);
+      updateVoiceUIState(false, `Opening ${matchedCustomer.name}...`);
     } else {
       SoundManager.playErrorTone();
-      updateVoiceUIState(false, `ಗುರುತಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: "${rawTranscript}"`);
+      updateVoiceUIState(false, `ಗುರುತಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ / पहचान नहीं हुई: "${rawTranscript}"`);
       setTimeout(() => resetVoiceUI(), 3000);
     }
   }
 
   parseAmount(text) {
-    // Check for direct numbers (e.g. 250, 100, 500)
-    const numMatch = text.match(/\b\d+\b/);
-    if (numMatch) return parseInt(numMatch[0], 10);
+    // 1. Check for normalized digits (e.g. 250, 100, 500)
+    const numMatch = text.match(/\b\d+(\.\d+)?\b/);
+    if (numMatch) return Math.round(parseFloat(numMatch[0]));
 
-    // Kannada number words
+    // 2. Hindi & Marathi number words
+    if (text.includes('हजार') || text.includes('hazar') || text.includes('hazaar') || text.includes('एक हजार')) return 1000;
+    if (text.includes('पांच सौ') || text.includes('पाचशे') || text.includes('paanch sau') || text.includes('panche')) return 500;
+    if (text.includes('चार सौ') || text.includes('चारशे') || text.includes('char sau')) return 400;
+    if (text.includes('साढ़े तीन सौ') || text.includes('तीन सौ पचास')) return 350;
+    if (text.includes('तीन सौ') || text.includes('तीनशे') || text.includes('teen sau')) return 300;
+    if (text.includes('दो सौ पचास') || text.includes('ढाई सौ') || text.includes('dhai sau') || text.includes('अडीचशे')) return 250;
+    if (text.includes('दो सौ') || text.includes('दोनशे') || text.includes('do sau') || text.includes('don she')) return 200;
+    if (text.includes('डेढ़ सौ') || text.includes('दिडशे') || text.includes('एक सौ पचास')) return 150;
+    if (text.includes('सौ') || text.includes('एक सौ') || text.includes('sau') || text.includes('shambhar') || text.includes('शंभर')) return 100;
+    if (text.includes('पचास') || text.includes('pachas') || text.includes('pannas') || text.includes('पन्नास')) return 50;
+    if (text.includes('चालीस') || text.includes('chalis')) return 40;
+    if (text.includes('तीस') || text.includes('tees')) return 30;
+    if (text.includes('बीस') || text.includes('bees') || text.includes('वीस')) return 20;
+
+    // 3. Kannada number words
     if (text.includes('ಸಾವಿರ') || text.includes('savira')) return 1000;
     if (text.includes('ಐನೂರು') || text.includes('ainuru')) return 500;
+    if (text.includes('ನಾನೂರು')) return 400;
+    if (text.includes('ಮುನ್ನೂರು')) return 300;
+    if (text.includes('ಇನ್ನೂರ ಐವತ್ತು')) return 250;
     if (text.includes('ಇನ್ನೂರು') || text.includes('innuru')) return 200;
     if (text.includes('ನೂರು') || text.includes('nuru')) return 100;
     if (text.includes('ಐವತ್ತು') || text.includes('aivattu')) return 50;
+    if (text.includes('ಇಪ್ಪತ್ತು')) return 20;
 
-    // Hindi/Marathi number words
-    if (text.includes('हजार') || text.includes('hazar') || text.includes('hazaar')) return 1000;
-    if (text.includes('पांच सौ') || text.includes('paanch sau') || text.includes('panche')) return 500;
-    if (text.includes('ढाई सौ') || text.includes('dhai sau')) return 250;
-    if (text.includes('दो सौ') || text.includes('do sau') || text.includes('don she')) return 200;
-    if (text.includes('सौ') || text.includes('sau') || text.includes('shambhar')) return 100;
-    if (text.includes('पचास') || text.includes('pachas') || text.includes('pannas')) return 50;
+    // 4. Tamil number words
+    if (text.includes('ஆயிரம்') || text.includes('aayiram')) return 1000;
+    if (text.includes('ஐந்நூறு') || text.includes('ainooru')) return 500;
+    if (text.includes('நானூறு')) return 400;
+    if (text.includes('முந்நூறு')) return 300;
+    if (text.includes('இருநூற்று ஐம்பது')) return 250;
+    if (text.includes('இருநூறு') || text.includes('irunooru')) return 200;
+    if (text.includes('நூற்று ஐம்பது')) return 150;
+    if (text.includes('நூறு') || text.includes('nooru')) return 100;
+    if (text.includes('ஐம்பது') || text.includes('aimbadhu')) return 50;
+    if (text.includes('நாற்பது')) return 40;
+    if (text.includes('முப்பது')) return 30;
+    if (text.includes('இருபது')) return 20;
+
+    // 5. English words fallback
+    if (text.includes('thousand')) return 1000;
+    if (text.includes('five hundred')) return 500;
+    if (text.includes('four hundred')) return 400;
+    if (text.includes('three hundred')) return 300;
+    if (text.includes('two hundred fifty') || text.includes('two hundred and fifty')) return 250;
+    if (text.includes('two hundred')) return 200;
+    if (text.includes('one hundred fifty') || text.includes('one hundred and fifty')) return 150;
+    if (text.includes('hundred')) return 100;
+    if (text.includes('fifty')) return 50;
 
     return 0;
   }
 
   matchCustomer(text) {
-    // Compare against store.customers
     for (const cust of store.customers) {
       const firstName = cust.name.split(' ')[0].toLowerCase();
       const fullName = cust.name.toLowerCase();
 
-      if (text.includes(firstName) || text.includes(fullName)) {
-        return cust;
-      }
+      // Direct English match
+      if (text.includes(firstName) || text.includes(fullName)) return cust;
 
-      // Kannada transliterations
-      if (firstName === 'sunita' && (text.includes('ಸುನಿತಾ') || text.includes('ಸುನೀತಾ'))) return cust;
-      if (firstName === 'suresh' && text.includes('ಸುರೇಶ್')) return cust;
-      if (firstName === 'anand' && text.includes('ಆನಂದ್')) return cust;
-      if (firstName === 'renuka' && text.includes('ರೇಣುಕಾ')) return cust;
-      if (firstName === 'basavaraj' && text.includes('ಬಸವರಾಜ್')) return cust;
-      if (firstName === 'irfan' && text.includes('ಇರ್ಫಾನ್')) return cust;
-      if (firstName === 'deepak' && text.includes('ದೀಪಕ್')) return cust;
-      if (firstName === 'laxmi' && text.includes('ಲಕ್ಷ್ಮಿ')) return cust;
+      // Sunita
+      if (firstName === 'sunita') {
+        if (text.includes('ಸುನಿತಾ') || text.includes('ಸುನೀತಾ') || text.includes('suneeta')) return cust;
+        if (text.includes('सुनीता') || text.includes('सुनिता') || text.includes('पाटिल') || text.includes('पाटील')) return cust;
+        if (text.includes('சுனிதா') || text.includes('சுனீதா')) return cust;
+      }
+      // Suresh
+      if (firstName === 'suresh') {
+        if (text.includes('ಸುರೇಶ್') || text.includes('ಕುಲಕರ್ಣಿ')) return cust;
+        if (text.includes('सुरेश') || text.includes('कुलकर्णी')) return cust;
+        if (text.includes('சுரேஷ்')) return cust;
+      }
+      // Anand
+      if (firstName === 'anand') {
+        if (text.includes('ಆನಂದ್') || text.includes('ಆನಂದ')) return cust;
+        if (text.includes('आनंद') || text.includes('आनन्द') || text.includes('कामत')) return cust;
+        if (text.includes('ஆனந்த்') || text.includes('ஆனந்தன்')) return cust;
+      }
+      // Renuka
+      if (firstName === 'renuka') {
+        if (text.includes('ರೇಣುಕಾ') || text.includes('ರೇಣುಕ')) return cust;
+        if (text.includes('रेणुका') || text.includes('रेणूका') || text.includes('हिरेमठ')) return cust;
+        if (text.includes('ரேணுகா')) return cust;
+      }
+      // Basavaraj
+      if (firstName === 'basavaraj') {
+        if (text.includes('ಬಸವರಾಜ್') || text.includes('ಬಸವ') || text.includes('ಬೆಲ್ಲದ್')) return cust;
+        if (text.includes('बसवराज') || text.includes('बसव') || text.includes('बसंत')) return cust;
+        if (text.includes('பசவராஜ்') || text.includes('பசவா')) return cust;
+      }
+      // Irfan
+      if (firstName === 'irfan') {
+        if (text.includes('ಇರ್ಫಾನ್') || text.includes('ಇರ್ಫಾನ')) return cust;
+        if (text.includes('इरफान') || text.includes('इरफ़ान') || text.includes('मुल्ला')) return cust;
+        if (text.includes('இர்பான்')) return cust;
+      }
+      // Deepak
+      if (firstName === 'deepak') {
+        if (text.includes('ದೀಪಕ್')) return cust;
+        if (text.includes('दीपक') || text.includes('दिपक') || text.includes('शिंदे')) return cust;
+        if (text.includes('தீபக்')) return cust;
+      }
+      // Laxmi
+      if (firstName === 'laxmi') {
+        if (text.includes('ಲಕ್ಷ್ಮಿ') || text.includes('ಲಕ್ಷ್ಮೀ')) return cust;
+        if (text.includes('लक्ष्मी') || text.includes('लक्समी') || text.includes('पुजारी')) return cust;
+        if (text.includes('லக்ஷ்மி') || text.includes('லட்சுமி')) return cust;
+      }
+      // Murugan
+      if (firstName === 'murugan') {
+        if (text.includes('ಮುರುಗನ್') || text.includes('ಸೆಲ್ವಂ')) return cust;
+        if (text.includes('मुरुगन') || text.includes('सेलवम')) return cust;
+        if (text.includes('முருகன்') || text.includes('செல்வம்')) return cust;
+      }
     }
     return null;
   }
 }
 
 const voiceEngine = new VoiceRecognitionEngine();
+window.voiceEngine = voiceEngine;
 
 // ─── MediaRecorder for Ramesh's Owner Voice Greeting ──────────────────────────
 class OwnerGreetingRecorder {
@@ -724,7 +1053,12 @@ function openActionSheet(customerId) {
   document.getElementById('modalCustomerMeta').textContent = `${cust.area} • ${cust.phone}`;
   document.getElementById('modalCustomerBalance').textContent = `₹${cust.amount.toLocaleString('en-IN')}`;
 
-  const langNames = { 'kn-IN': 'Kannada (ಕನ್ನಡ)', 'hi-IN': 'Hindi (हिंदी)', 'mr-IN': 'Marathi (मराठी)' };
+  const langNames = {
+    'kn-IN': 'Kannada (ಕನ್ನಡ)',
+    'hi-IN': 'Hindi (हिंदी)',
+    'mr-IN': 'Marathi (मराठी)',
+    'ta-IN': 'Tamil (தமிழ்)'
+  };
   document.getElementById('customerLangBadge').textContent = langNames[cust.lang] || 'Kannada';
 
   document.getElementById('actionModal').classList.add('open');
@@ -772,6 +1106,8 @@ function sendWhatsAppReminder(customerId) {
     msg = `ನಮಸ್ಕಾರ ${cust.name} ಅವರೇ, ರಮೇಶ್ ಕಿರಾಣಾ ಅಂಗಡಿ (ಬೆಳಗಾವಿ) ಯಿಂದ. ನಿಮ್ಮ ಕಿರಾಣಾ ಬಾಕಿ ₹${cust.amount} ಆಗಿದೆ. ದಯವಿಟ್ಟು ಬಿಡುವಾದಾಗ ಪಾವತಿಸಿ. ಧನ್ಯವಾದಗಳು.`;
   } else if (cust.lang === 'mr-IN') {
     msg = `नमस्कार ${cust.name} ताई, रमेश किराणा बेळगाव कडून. आपली उधारी ₹${cust.amount} बाकी आहे. कृपया सोयीनुसार जमा करावी. धन्यवाद.`;
+  } else if (cust.lang === 'ta-IN') {
+    msg = `வணக்கம் ${cust.name} அவர்களே, ரமேஷ் கிரானா கடையிலிருந்து. தங்களின் மளிகை பாக்கி தொகை ₹${cust.amount} உள்ளது. வசதிப்படும் போது செலுத்துமாறு கேட்டுக்கொள்கிறோம். நன்றி.`;
   } else {
     msg = `नमस्ते ${cust.name} जी, रमेश किराना बेलगावी से। आपका किराना उधार ₹${cust.amount} बाकी है। कृपया जल्द जमा करें। धन्यवाद।`;
   }
@@ -855,9 +1191,56 @@ function updateGreetingRecordingUI(isRecording) {
   }
 }
 
+function closeVoiceConfirmModal() {
+  const modal = document.getElementById('voiceConfirmModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function updateSimChips(lang) {
+  const container = document.getElementById('voiceSimChips');
+  if (!container) return;
+
+  const chipsData = {
+    'kn-IN': [
+      { text: 'Sunita ne 340 ka saaman liya, Sunday tak dega.', label: '🗣️ "Sunita 340 saaman, Sunday tak"' },
+      { text: 'ಸುನಿತಾ 340 ಸಾಮಾನು, ಭಾನುವಾರ ತನಕ', label: '🗣️ ಸುನಿತಾ 340 ಭಾನುವಾರ' },
+      { text: 'ಸುರೇಶ್ 100 ಜಮಾ', label: '🗣️ ಸುರೇಶ್ 100 ಜಮಾ' }
+    ],
+    'hi-IN': [
+      { text: 'Sunita ne 340 ka saaman liya, Sunday tak dega.', label: '🗣️ "Sunita 340 saaman, Sunday tak"' },
+      { text: 'सुनीता ने 340 का सामान लिया, संडे तक देगा', label: '🗣️ सुनीता 340 रविवार' },
+      { text: 'सुरेश 100 जमा', label: '🗣️ सुरेश 100 जमा' }
+    ],
+    'mr-IN': [
+      { text: 'Sunita ne 340 ka saaman liya, Sunday tak dega.', label: '🗣️ "Sunita 340 saaman, Sunday tak"' },
+      { text: 'सुनीताने 340 चा माल घेतला, रविवारी देईल', label: '🗣️ सुनीता 340 रविवारी' },
+      { text: 'सुरेश 100 जमा', label: '🗣️ सुरेश 100 जमा' }
+    ],
+    'ta-IN': [
+      { text: 'Sunita ne 340 ka saaman liya, Sunday tak dega.', label: '🗣️ "Sunita 340 saaman, Sunday tak"' },
+      { text: 'சுனிதா 340 சாமான்கள் கடன், ஞாயிறு வரை', label: '🗣️ சுனிதா 340 ஞாயிறு' },
+      { text: 'முருகன் 100 வரவு', label: '🗣️ முருகன் 100 வரவு' }
+    ]
+  };
+
+  const list = chipsData[lang] || chipsData['kn-IN'];
+  container.innerHTML = `
+    <span class="sim-label">Quick Test:</span>
+    ${list.map((c) => `<button class="sim-chip" onclick="voiceEngine.processVoiceCommand('${c.text}')">${c.label}</button>`).join('')}
+  `;
+}
+
 // ─── Global Event Listeners ───────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   renderAll();
+  updateSimChips(store.currentLang);
+
+  // Chrome compatibility check: notify if not Chrome/Chromium
+  const isSpeechSupported = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  if (!isSpeechSupported) {
+    const banner = document.getElementById('nonChromeBanner');
+    if (banner) banner.style.display = 'block';
+  }
 
   // Language switchers
   const langBtns = document.querySelectorAll('.lang-btn');
@@ -872,21 +1255,28 @@ document.addEventListener('DOMContentLoaded', () => {
       const subTitles = {
         'kn-IN': 'ಕಿರಾಣಾ ಖಾತಾ',
         'hi-IN': 'किराना खाता',
-        'mr-IN': 'किराणा खाते'
+        'mr-IN': 'किराणा खाते',
+        'ta-IN': 'கிரானா கணக்கு'
       };
       document.getElementById('brandSubLang').textContent = subTitles[chosenLang] || 'ಕಿರಾಣಾ ಖಾತಾ';
 
       const hints = {
-        'kn-IN': 'Tap & Say: "Sunita 250 udhaar" or "Suresh 100 jama"',
-        'hi-IN': 'बोलिए: "सुनीता 250 उधार" या "सुरेश 100 जमा"',
-        'mr-IN': 'बोला: "सुनीता 250 उधार" किंवा "सुरेश 100 जमा"'
+        'kn-IN': 'Tap & Say: <strong>"Sunita 250 udhaar"</strong> or <strong>"Suresh 100 jama"</strong>',
+        'hi-IN': 'बोलिए: <strong>"सुनीता 250 उधार"</strong> या <strong>"सुरेश 100 जमा"</strong>',
+        'mr-IN': 'बोला: <strong>"सुनीता 250 उधार"</strong> किंवा <strong>"सुरेश 100 जमा"</strong>',
+        'ta-IN': 'சொல்லுங்கள்: <strong>"சுனிதா 250 கடன்"</strong> அல்லது <strong>"சுரேஷ் 100 வரவு"</strong>'
       };
       document.getElementById('voiceHint').innerHTML = hints[chosenLang];
 
-      SpeechReplies.speak(
-        chosenLang === 'kn-IN' ? 'ಕನ್ನಡ ಸಕ್ರಿಯವಾಗಿದೆ' : chosenLang === 'mr-IN' ? 'मराठी भाषा निवडली' : 'हिंदी भाषा चुनी गई',
-        chosenLang
-      );
+      updateSimChips(chosenLang);
+
+      const spokenLangReplies = {
+        'kn-IN': 'ಕನ್ನಡ ಸಕ್ರಿಯವಾಗಿದೆ',
+        'hi-IN': 'हिंदी भाषा चुनी गई',
+        'mr-IN': 'मराठी भाषा निवडली',
+        'ta-IN': 'தமிழ் மொழி தேர்ந்தெடுக்கப்பட்டது'
+      };
+      SpeechReplies.speak(spokenLangReplies[chosenLang] || 'Language selected', chosenLang);
     });
   });
 
@@ -935,6 +1325,25 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('modalCloseBtn').addEventListener('click', closeActionSheet);
   document.getElementById('actionModal').addEventListener('click', (e) => {
     if (e.target.id === 'actionModal') closeActionSheet();
+  });
+
+  // Confirmation Safety Gate Modal Handlers
+  document.getElementById('btnConfirmYes')?.addEventListener('click', () => {
+    voiceEngine.confirmPendingAction();
+  });
+
+  document.getElementById('btnConfirmNo')?.addEventListener('click', () => {
+    voiceEngine.cancelPendingAction();
+  });
+
+  document.getElementById('confirmCloseBtn')?.addEventListener('click', () => {
+    voiceEngine.cancelPendingAction();
+  });
+
+  document.getElementById('voiceConfirmModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'voiceConfirmModal') {
+      voiceEngine.cancelPendingAction();
+    }
   });
 
   // Secondary User Customer Reminder Buttons
