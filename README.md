@@ -46,3 +46,11 @@ npx serve . -p 3300
 ```
 
 Open [http://localhost:3300](http://localhost:3300) in Chrome on Android or desktop.
+
+## 🧪 How to Run Tests
+
+Run all automated tests with a single command (Node.js ≥ 18, zero npm dependencies):
+
+```bash
+node --test "Kirana Khata/tests"
+```

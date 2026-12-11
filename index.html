@@ -1,47 +1,48 @@
 <!DOCTYPE html>
-<html lang="kn">
+<html lang="hi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#2F4A3A">
   <meta name="description" content="Voice-first credit (udhaar) ledger for small Indian shopkeepers. Never type.">
   <link rel="manifest" href="manifest.json">
   <title>Kirana Khata - Voice Udhaar Ledger</title>
-  
-  <!-- Serif font ONLY for the app name as required -->
+
+  <!-- Serif font ONLY for the app name (non-blocking offline-safe load) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
-  
-  <link rel="stylesheet" href="style.css?v=20261130_features_4">
-  <script>
-    // Instantly purge stale service worker caches so updates always take effect
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then((registrations) => {
-        for (const reg of registrations) reg.unregister();
-      });
-    }
-    if ('caches' in window) {
-      caches.keys().then((names) => {
-        for (const name of names) caches.delete(name);
-      });
-    }
-  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet"></noscript>
+
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Accessible live announcements for transcripts and confirmations -->
+  <div id="voiceLiveRegion" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="confirmLiveRegion" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
   <div class="app-container" id="app">
-    <!-- Browser Compatibility Warning (Shown only if not opened in Chrome) -->
-    <div id="nonChromeBanner" style="display: none; background: #C0533F; color: #FFFFFF; padding: 10px 16px; font-size: 14px; font-weight: 700; text-align: center; border-radius: 0 0 12px 12px;">
-      ⚠️ Voice recognition requires <strong>Google Chrome</strong>. Please open this page in Chrome!
+    <!-- Browser Compatibility Warning (Shown only if not Chrome/Web Speech unsupported) -->
+    <div id="nonChromeBanner" class="non-chrome-banner" style="display: none;">
+      ⚠️ Voice recognition requires <strong>Google Chrome</strong>. Tap quick buttons or open in Chrome.
     </div>
 
-    <!-- Header -->
-    <header class="app-header">
+    <!-- Offline Status Banner & App Update Prompt -->
+    <div id="offlineStatusBanner" class="offline-status-banner" style="display: none;" role="status" aria-live="polite">
+      <span id="offlineBannerText">📶 Offline — Ledger ready.</span>
+    </div>
+    <div id="swUpdateBanner" class="sw-update-banner" style="display: none;" role="status">
+      <span id="swUpdateText">✨ Update ready</span>
+      <button type="button" class="tool-pill-btn tool-pill-primary" id="btnApplySwUpdate">Refresh</button>
+    </div>
+
+    <!-- Slim macOS-Inspired Header (<= 96px on phone) -->
+    <header class="app-header" id="appHeader">
       <div class="header-top">
         <div class="app-brand">
           <div class="app-title">
             <span>Kirana Khata</span>
-            <span class="kannada-sub" id="brandSubLang">ಕಿರಾಣಾ ಖಾತಾ</span>
+            <span class="kannada-sub" id="brandSubLang">किराना खाता</span>
           </div>
           <div class="shop-owner-tag">
             <span class="dot"></span>
@@ -50,197 +51,439 @@
           </div>
         </div>
 
-        <!-- Language Switcher: Kannada (kn-IN), Hindi (hi-IN), Marathi (mr-IN), Tamil (ta-IN) -->
-        <div class="lang-selector" role="group" aria-label="Select Voice Language">
-          <button class="lang-btn active" data-lang="kn-IN" title="Kannada (ಕನ್ನಡ)">ಕನ್ನಡ</button>
-          <button class="lang-btn" data-lang="hi-IN" title="Hindi (हिंदी)">हिंदी</button>
-          <button class="lang-btn" data-lang="mr-IN" title="Marathi (मराठी)">मराठी</button>
-          <button class="lang-btn" data-lang="ta-IN" title="Tamil (தமிழ்)">தமிழ்</button>
+        <div class="header-actions-group">
+          <button type="button" class="tool-pill-btn tool-pill-primary" id="btnOpenNewCustomer">+ New Customer</button>
+
+          <!-- Collapsed Language Menu ("🌐 भाषा ▾") -->
+          <div class="popover-anchor" id="langMenuWrap">
+            <button type="button" class="tool-pill-btn lang-menu-btn" id="langMenuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Select Language">
+              <span>🌐</span>
+              <span>भाषा</span>
+              <span class="lang-code-pill" id="activeLangTag">HI</span>
+              <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="popover-menu lang-selector" id="langDropdownMenu" role="menu" aria-label="Select Voice Language">
+              <button type="button" class="lang-btn" data-lang="kn-IN" role="menuitem">ಕನ್ನಡ (Kannada)</button>
+              <button type="button" class="lang-btn active" data-lang="hi-IN" role="menuitem">हिंदी (Hindi)</button>
+              <button type="button" class="lang-btn" data-lang="mr-IN" role="menuitem">मराठी (Marathi)</button>
+              <button type="button" class="lang-btn" data-lang="ta-IN" role="menuitem">தமிழ் (Tamil)</button>
+              <button type="button" class="lang-btn" data-lang="en-IN" role="menuitem">English</button>
+            </div>
+          </div>
+
+          <!-- Header Overflow Tools Popover (Hisab, Pending, UPI & Backup, Deleted) -->
+          <div class="popover-anchor" id="toolsMenuWrap">
+            <button type="button" class="tool-pill-btn tools-trigger-btn" id="btnHeaderTools" aria-haspopup="true" aria-expanded="false" aria-label="Shop Tools Menu" title="Hisab, Pending, UPI &amp; Backup">
+              <span aria-hidden="true">⋯</span>
+              <span class="tools-label" id="lblToolsMenuBtn">Tools</span>
+              <span class="tools-dot" id="toolsPendingDot" style="display: none;"></span>
+            </button>
+            <div class="popover-menu tools-popover-menu" id="toolsPopover" role="menu" aria-label="Shop Tools">
+              <button type="button" class="popover-item-btn" id="btnOpenHisab" role="menuitem">📊 Aaj Ka Hisab</button>
+              <button type="button" class="popover-item-btn tool-pill-pending" id="btnOpenPendingQueue" role="menuitem">🎙️ Pending (0)</button>
+              <button type="button" class="popover-item-btn" id="btnOpenSettings" role="menuitem">⚙️ UPI &amp; Backup</button>
+              <button type="button" class="popover-item-btn" id="btnOpenTrash" role="menuitem">🗑️ Deleted (0)</button>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Quick Ledger Summary Pill -->
-      <div class="ledger-summary-card">
-        <div class="summary-item">
+      <!-- Compact Single-Line Ledger Strip -->
+      <div class="header-summary-strip">
+        <div class="summary-inline-group">
           <span class="summary-label" id="lblTotalUdhaar">Total Udhaar</span>
-          <span class="summary-amount" id="totalUdhaarAmount">₹14,250</span>
+          <span class="summary-amount" id="totalUdhaarAmount">₹0</span>
+          <span class="summary-count" id="totalCustomerCount">0 Customers • 0 Pending</span>
         </div>
-        <div class="summary-count" id="totalCustomerCount">
-          60 Customers • 8 Active
-        </div>
+        <button type="button" class="daily-hisab-strip" id="dailyHisabStrip">
+          <span id="dailyHisabStripText">Today Udhaar ₹0 • Collected ₹0</span>
+          <span class="hisab-arrow" aria-hidden="true">›</span>
+        </button>
+      </div>
+
+      <div class="weekly-backup-banner" id="weeklyBackupBanner" style="display: none;">
+        <span id="weeklyBackupText">💾 Time for weekly Khata backup</span>
+        <button type="button" class="tool-pill-btn tool-pill-primary" id="btnWeeklyBackupNow">Backup</button>
       </div>
     </header>
 
-    <!-- Filter Bar (Touch Target >= 56px) -->
-    <nav class="filter-bar" aria-label="Filter Customers">
-      <button class="filter-chip active" data-filter="all">
-        <span>All</span>
-        <span class="chip-badge" id="badgeAll">8</span>
-      </button>
-      <button class="filter-chip chip-late" data-filter="late">
-        <span>🔴 Late</span>
-        <span class="chip-badge" id="badgeLate">3</span>
-      </button>
-      <button class="filter-chip chip-soon" data-filter="soon">
-        <span>🟡 Soon</span>
-        <span class="chip-badge" id="badgeSoon">3</span>
-      </button>
-      <button class="filter-chip chip-paid" data-filter="paid">
-        <span>🟢 Paid</span>
-        <span class="chip-badge" id="badgePaid">2</span>
-      </button>
-    </nav>
+    <!-- Master-Detail Workspace Shell (Split View >= 900px, Stacked Single Column < 900px) -->
+    <div class="workspace-shell" id="workspaceShell">
+      <!-- Left Frosted Sidebar: Segmented Filter + Clean Customer Rows -->
+      <aside class="master-sidebar" aria-label="Customer Ledger List">
+        <nav class="filter-bar segmented-control" aria-label="Filter Customers" role="tablist">
+          <button type="button" class="filter-chip active" data-filter="all" role="tab" aria-selected="true">
+            <span class="filter-label-row"><span class="filter-text" data-i18n-filter="all">All</span></span>
+            <span class="chip-badge" id="badgeAll">0</span>
+          </button>
+          <button type="button" class="filter-chip chip-late" data-filter="late" role="tab" aria-selected="false">
+            <span class="filter-label-row"><span class="filter-dot">🔴</span><span class="filter-text" data-i18n-filter="late">Late</span></span>
+            <span class="chip-badge" id="badgeLate">0</span>
+          </button>
+          <button type="button" class="filter-chip chip-soon" data-filter="soon" role="tab" aria-selected="false">
+            <span class="filter-label-row"><span class="filter-dot">🟡</span><span class="filter-text" data-i18n-filter="soon">Soon</span></span>
+            <span class="chip-badge" id="badgeSoon">0</span>
+          </button>
+          <button type="button" class="filter-chip chip-paid" data-filter="paid" role="tab" aria-selected="false">
+            <span class="filter-label-row"><span class="filter-dot">🟢</span><span class="filter-text" data-i18n-filter="paid">Paid</span></span>
+            <span class="chip-badge" id="badgePaid">0</span>
+          </button>
+        </nav>
 
-    <!-- Ledger Voice Query Result Pill (e.g. "Is hafte kiska paisa baaki hai?") -->
-    <div class="voice-query-pill" id="voiceQueryPill" style="display: none;">
-      <span class="query-icon">📋</span>
-      <span class="query-text" id="voiceQueryText">इस हफ्ते 4 ग्राहकों के पैसे बाकी हैं</span>
-      <button class="query-close-btn" id="queryCloseBtn" aria-label="Close query">✕</button>
-    </div>
-
-    <!-- Main List: Customer Cards -->
-    <main class="ledger-list" id="customerList" role="list">
-      <!-- Rendered dynamically via app.js -->
-    </main>
-
-    <!-- Bottom Voice Bar (Anchored for One-Handed Thumb Use) -->
-    <div class="bottom-voice-bar">
-      <div class="voice-bar-inner">
-        <!-- Live Speech Feedback Bubble -->
-        <div class="voice-feedback-bubble" id="voiceFeedback" style="display: none;">
-          <div class="voice-wave" id="voiceWave" style="display: none;">
-            <span></span><span></span><span></span><span></span>
-          </div>
-          <span id="voiceText">Listening to Ramesh...</span>
+        <!-- Ledger Voice Query Result Pill -->
+        <div class="voice-query-pill" id="voiceQueryPill" style="display: none;">
+          <span class="query-icon">📋</span>
+          <span class="query-text" id="voiceQueryText"></span>
+          <button type="button" class="query-close-btn" id="queryCloseBtn" aria-label="Close query">✕</button>
         </div>
 
-        <!-- Giant Mic Button (78px diameter) -->
-        <button class="voice-mic-btn" id="micBtn" aria-label="Tap to speak credit or payment" title="Tap to speak">
-          <svg viewBox="0 0 24 24" id="micIcon">
+        <!-- Main List: Customer Cards -->
+        <main class="ledger-list" id="customerList" role="list"></main>
+      </aside>
+
+      <!-- Detail Canvas (>= 900px inline pane) / Action Sheet (< 900px modal overlay) -->
+      <section class="action-modal-overlay customer-detail-pane" id="actionModal" role="dialog" aria-modal="true" aria-labelledby="modalCustomerName">
+        <div class="action-sheet detail-canvas-card">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div>
+              <div class="sheet-customer-name" id="modalCustomerName">Sunita Patil</div>
+              <div class="sheet-customer-meta" id="modalCustomerMeta">Near Ganapati Mandir • 9845012345</div>
+            </div>
+            <button type="button" class="sheet-close-btn" id="modalCloseBtn" aria-label="Close">✕</button>
+          </div>
+
+          <div class="modal-balance-box">
+            <span class="modal-balance-label">Current Due:</span>
+            <span class="customer-amount" id="modalCustomerBalance">₹340</span>
+          </div>
+
+          <!-- Soft Credit-Limit Non-Blocking Warning -->
+          <div class="soft-limit-banner" id="modalSoftLimitAlert" style="display: none;"></div>
+
+          <!-- Quick 1-Tap Amount Grid (fills amount; saved on Udhaar/Jama button tap) -->
+          <div class="quick-amount-label">Select Amount (Tap Udhaar or Jama to Save):</div>
+          <div class="quick-amount-grid">
+            <button type="button" class="amount-chip" data-amount="50">₹50</button>
+            <button type="button" class="amount-chip" data-amount="100">₹100</button>
+            <button type="button" class="amount-chip selected" data-amount="200">₹200</button>
+            <button type="button" class="amount-chip" data-amount="500">₹500</button>
+            <button type="button" class="amount-chip" data-amount="1000">₹1K</button>
+          </div>
+
+          <div class="dual-action-row">
+            <button type="button" class="big-action-btn big-btn-udhaar" id="btnModalAddUdhaar">
+              <span id="btnModalUdhaarText">+ ₹200 Udhaar</span>
+              <span class="sub-text">Add to Customer's Bill</span>
+            </button>
+            <button type="button" class="big-action-btn big-btn-jama" id="btnModalAddJama">
+              <span id="btnModalJamaText">✓ ₹200 Jama</span>
+              <span class="sub-text">Received Payment</span>
+            </button>
+          </div>
+
+          <!-- Per-Customer Append-Only Transaction Timeline -->
+          <section class="timeline-section" aria-label="Transaction History">
+            <div class="timeline-header">
+              <h3 id="lblTimelineTitle">Transaction Timeline</h3>
+              <button type="button" class="timeline-speak-btn" id="btnSpeakHistory">🔊 Read Last 5</button>
+            </div>
+            <div class="timeline-list" id="customerTimelineList"></div>
+          </section>
+
+          <!-- Detail Canvas UPI QR / Set Up UPI Section -->
+          <section class="upi-qr-section detail-upi-box" id="detailUpiBox" aria-label="UPI Payment QR"></section>
+
+          <!-- Per-Customer Aliases (Voice or 1-Tap Presets) -->
+          <section class="timeline-section alias-section" aria-label="Customer Aliases">
+            <div class="timeline-header">
+              <h3 id="lblAliasTitle">Aliases / Landmarks</h3>
+              <button type="button" class="timeline-speak-btn" id="btnVoiceAddAlias">🎙️ Speak Alias</button>
+            </div>
+            <div class="alias-pills-list" id="customerAliasList"></div>
+            <div class="preset-chips-row" id="aliasQuickPresets">
+              <button type="button" class="preset-chip" data-alias="Auto wale Anna">+ Auto wale Anna</button>
+              <button type="button" class="preset-chip" data-alias="Mandir ke paas">+ Mandir ke paas</button>
+              <button type="button" class="preset-chip" data-alias="Shop ke paas">+ Shop ke paas</button>
+            </div>
+            <div class="voice-input-row">
+              <input type="text" id="customAliasInput" class="optional-input" placeholder="Optional nickname/landmark">
+              <button type="button" class="voice-fill-btn" id="btnAddCustomAlias">+ Save</button>
+            </div>
+          </section>
+
+          <!-- Customer Reminder & Owner Greeting -->
+          <div class="customer-reminder-box">
+            <div class="reminder-header">
+              <span id="modalReminderCustLabel">Customer Reminder</span>
+              <span id="customerLangBadge">Kannada (ಕನ್ನಡ)</span>
+            </div>
+
+            <div class="reminder-actions">
+              <button type="button" class="reminder-btn" id="btnSpeakReminder">
+                <span>🔊</span>
+                <span>Speak Aloud</span>
+              </button>
+              <button type="button" class="reminder-btn btn-wa" id="btnWhatsAppReminder">
+                <span>💬</span>
+                <span>WhatsApp</span>
+              </button>
+            </div>
+
+            <div class="owner-greeting-section">
+              <div>
+                <strong style="font-size: 15px;">Owner Voice Greeting <span id="greetingLangTag" class="greeting-lang-tag">(kn-IN)</span></strong>
+                <div style="font-size: 13px; color: var(--text-muted);" id="greetingStatusText">
+                  "Namaskara, naan Ramesh Kirana dinda..."
+                </div>
+              </div>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="greeting-btn" id="btnPlayGreeting" title="Play greeting">▶ Play</button>
+                <button type="button" class="greeting-btn" id="btnRecordGreeting" title="Record greeting">● Record</button>
+              </div>
+            </div>
+
+            <div class="sheet-danger-row">
+              <button type="button" class="sheet-danger-btn" id="btnSoftDeleteCustomer">🗑️ Delete Customer (30d Recoverable)</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Slim Floating Voice Capsule -->
+    <div class="bottom-voice-bar" id="bottomVoiceBar">
+      <!-- Popover containing 6 Quick Voice Demo chips -->
+      <div class="demo-popover" id="demoChipsPopover" role="dialog" aria-label="Voice Demo Commands">
+        <div class="demo-popover-header">
+          <span id="lblDemoPopoverTitle">1-Tap Voice Demo</span>
+          <button type="button" class="noisy-close-btn" id="btnCloseDemoPopover" aria-label="Close demo menu">✕</button>
+        </div>
+        <div class="voice-hint-text" id="voiceHint">
+          Tap &amp; Say: <strong>"Sunita ne 200 diye"</strong> or <strong>"Naya grahak Kiran, 200 udhaar"</strong>
+        </div>
+        <div class="voice-sim-chips" id="voiceSimChips"></div>
+      </div>
+
+      <div class="voice-capsule">
+        <button type="button" class="voice-mic-btn" id="micBtn" aria-label="Tap to speak credit, payment, or command" title="Tap to speak">
+          <svg viewBox="0 0 24 24" id="micIcon" aria-hidden="true">
             <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
             <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
           </svg>
         </button>
 
-        <div class="voice-hint-text" id="voiceHint">
-          Tap & Say: <strong>"Sunita 250 udhaar"</strong> or <strong>"Suresh 100 jama"</strong>
+        <div class="voice-feedback-bubble" id="voiceFeedback" role="status">
+          <div class="voice-wave" id="voiceWave" style="display: none;">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <span class="voice-transcript-text" id="voiceText">Say "Sunita ne 200 diye"…</span>
         </div>
 
-        <!-- Quick 1-Tap Voice Test Chips (Instant fallback/testing) -->
-        <div class="voice-sim-chips" id="voiceSimChips">
-          <span class="sim-label">Quick Test:</span>
-          <button class="sim-chip demo-chip" onclick="voiceEngine.processVoiceCommand('Sunita ne 340 ka saaman liya, Sunday tak dega.')">🗣️ "Sunita ne 340 ka saaman liya, Sunday tak dega."</button>
-          <button class="sim-chip" onclick="voiceEngine.processVoiceCommand('Sunita 250 udhaar')">🗣️ Sunita 250 udhaar</button>
-          <button class="sim-chip" onclick="voiceEngine.processVoiceCommand('Suresh 100 jama')">🗣️ Suresh 100 jama</button>
-        </div>
+        <button type="button" class="demo-trigger-btn" id="btnDemoPopover" aria-haspopup="true" aria-expanded="false">
+          <span id="lblDemoBtn">Demo</span>
+          <span aria-hidden="true">▾</span>
+        </button>
       </div>
     </div>
 
-    <!-- 1-Tap Action Sheet / Modal (Zero Typing) -->
-    <div class="action-modal-overlay" id="actionModal" role="dialog" aria-modal="true">
+    <!-- Centered Spotlight Overlay for Live Voice Listening -->
+    <div class="voice-spotlight-overlay" id="voiceSpotlightOverlay" role="dialog" aria-modal="true" aria-label="Live Voice Listening">
+      <div class="spotlight-capsule">
+        <div class="spotlight-header">
+          <span class="spotlight-lang-badge" id="spotlightLangBadge">🌐 हिंदी</span>
+          <div class="spotlight-wave" id="spotlightWave" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <button type="button" class="spotlight-stop-btn" id="btnSpotlightStop">Stop</button>
+        </div>
+        <div class="spotlight-transcript" id="spotlightTranscript" aria-live="polite">Listening to Ramesh...</div>
+        <div class="spotlight-hint" id="spotlightHintText">Tap outside or press Stop to close</div>
+      </div>
+    </div>
+
+    <!-- Add New Customer Sheet (Voice-first + 1-Tap Presets, Optional Typing) -->
+    <div class="action-modal-overlay" id="newCustomerModal" role="dialog" aria-modal="true" aria-labelledby="newCustTitle">
       <div class="action-sheet">
         <div class="sheet-handle"></div>
         <div class="sheet-header">
           <div>
-            <div class="sheet-customer-name" id="modalCustomerName">Sunita Patil</div>
-            <div style="font-size: 14px; color: var(--text-muted);" id="modalCustomerMeta">Near Ganapati Mandir • 9845012345</div>
+            <div class="sheet-customer-name" id="newCustTitle">Add New Customer</div>
+            <div class="sheet-customer-meta">Speak or tap presets — typing is optional</div>
           </div>
-          <button class="sheet-close-btn" id="modalCloseBtn" aria-label="Close">✕</button>
+          <button type="button" class="sheet-close-btn" id="newCustCloseBtn" aria-label="Close">✕</button>
         </div>
 
-        <!-- Current Balance -->
-        <div style="display: flex; justify-content: space-between; align-items: baseline; background: var(--bg-warm); padding: 12px 18px; border-radius: var(--radius-md);">
-          <span style="font-size: 16px; font-weight: 600; color: var(--text-muted);">Current Due:</span>
-          <span class="customer-amount" id="modalCustomerBalance">₹450</span>
+        <div class="form-field-block">
+          <label class="quick-amount-label" for="newCustNameInput">Customer Name</label>
+          <div class="voice-input-row">
+            <input type="text" id="newCustNameInput" class="optional-input" placeholder="e.g. Kiran (optional typing)">
+            <button type="button" class="voice-fill-btn" id="btnVoiceNewCustName">🎙️ Speak</button>
+          </div>
         </div>
 
-        <!-- Quick 1-Tap Amount Grid (Touch Targets >= 56px for Noisy Shop fallback) -->
-        <div class="quick-amount-label">Quick 1-Tap Amount:</div>
-        <div class="quick-amount-grid">
-          <button class="amount-chip" data-amount="50">+₹50</button>
-          <button class="amount-chip" data-amount="100">+₹100</button>
-          <button class="amount-chip selected" data-amount="200">+₹200</button>
-          <button class="amount-chip" data-amount="500">+₹500</button>
-          <button class="amount-chip" data-amount="1000">+₹1K</button>
+        <div class="form-field-block">
+          <div class="quick-amount-label">Area / Landmark (1-Tap or Optional)</div>
+          <div class="preset-chips-row" id="newCustAreaPresets">
+            <button type="button" class="preset-chip" data-area="Vadgaon">Vadgaon</button>
+            <button type="button" class="preset-chip" data-area="Shahapur">Shahapur</button>
+            <button type="button" class="preset-chip" data-area="Tilakwadi">Tilakwadi</button>
+            <button type="button" class="preset-chip" data-area="Camp Area">Camp</button>
+            <button type="button" class="preset-chip" data-area="Angol">Angol</button>
+          </div>
+          <input type="text" id="newCustAreaInput" class="optional-input" placeholder="Area / Landmark (optional)">
         </div>
 
-        <!-- Big Dual Actions: Udhaar vs Jama -->
+        <div class="form-field-block">
+          <div class="quick-amount-label">Customer Language</div>
+          <div class="preset-chips-row" id="newCustLangPresets">
+            <button type="button" class="preset-chip selected" data-lang="kn-IN">ಕನ್ನಡ</button>
+            <button type="button" class="preset-chip" data-lang="hi-IN">हिंदी</button>
+            <button type="button" class="preset-chip" data-lang="mr-IN">मराठी</button>
+            <button type="button" class="preset-chip" data-lang="ta-IN">தமிழ்</button>
+            <button type="button" class="preset-chip" data-lang="en-IN">English</button>
+          </div>
+        </div>
+
+        <div class="form-field-block">
+          <div class="quick-amount-label">Phone (Optional)</div>
+          <div class="voice-input-row">
+            <input type="tel" id="newCustPhoneInput" class="optional-input" placeholder="No phone (tap pad or skip)">
+            <button type="button" class="voice-fill-btn" id="btnOpenPadForNewCust">🔢 Pad / Mic</button>
+          </div>
+        </div>
+
+        <div class="form-field-block">
+          <div class="quick-amount-label">Opening Udhaar (Optional)</div>
+          <div class="quick-amount-grid">
+            <button type="button" class="new-amt-chip selected" data-amount="0">₹0</button>
+            <button type="button" class="new-amt-chip" data-amount="100">₹100</button>
+            <button type="button" class="new-amt-chip" data-amount="200">₹200</button>
+            <button type="button" class="new-amt-chip" data-amount="500">₹500</button>
+            <button type="button" class="new-amt-chip" data-amount="1000">₹1K</button>
+          </div>
+          <input type="number" id="newCustAmountInput" class="optional-input" min="0" placeholder="Custom amount (optional)" style="margin-top: 8px;">
+        </div>
+
+        <button type="button" class="big-action-btn big-btn-jama" id="btnSaveNewCustomer">
+          <span>✓ Save Customer</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Zero-Typing Edit Transaction Sheet -->
+    <div class="action-modal-overlay" id="editTxModal" role="dialog" aria-modal="true" aria-labelledby="editTxTitle">
+      <div class="action-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <div class="sheet-customer-name" id="editTxTitle">Edit Entry</div>
+            <div class="sheet-customer-meta" id="editTxCustomerMeta">Sunita Patil</div>
+          </div>
+          <button type="button" class="sheet-close-btn" id="editTxCloseBtn" aria-label="Close">✕</button>
+        </div>
+
         <div class="dual-action-row">
-          <button class="big-action-btn big-btn-udhaar" id="btnModalAddUdhaar">
-            <span>+ ಉದ್ಧಾರ (Udhaar)</span>
-            <span class="sub-text">Add to Customer's Bill</span>
+          <button type="button" class="big-confirm-btn toggle-type-btn active" id="btnEditTypeUdhaar" data-type="udhaar">
+            <strong>🔴 Udhaar</strong>
           </button>
-          <button class="big-action-btn big-btn-jama" id="btnModalAddJama">
-            <span>✓ ಜಮಾ (Jama/Paid)</span>
-            <span class="sub-text">Received Payment</span>
+          <button type="button" class="big-confirm-btn toggle-type-btn" id="btnEditTypeJama" data-type="jama">
+            <strong>🟢 Jama</strong>
           </button>
         </div>
 
-        <!-- Secondary User Feature: Spoken Customer Reminder & WhatsApp Voice -->
-        <div class="customer-reminder-box">
-          <div class="reminder-header">
-            <span>Customer Reminder (Sunita)</span>
-            <span id="customerLangBadge">Kannada (ಕನ್ನಡ)</span>
-          </div>
+        <div class="edit-amount-display">
+          <span class="detail-label">Adjusted Amount</span>
+          <span class="detail-val-amount" id="editAmountDisplay">₹0</span>
+        </div>
 
-          <div class="reminder-actions">
-            <!-- 1. Speaks aloud in customer's language using Web Speech Synthesis -->
-            <button class="reminder-btn" id="btnSpeakReminder">
-              <span>🔊</span>
-              <span>Speak Aloud</span>
-            </button>
-            <!-- 2. WhatsApp with pre-filled polite reminder in customer's mother tongue -->
-            <button class="reminder-btn btn-wa" id="btnWhatsAppReminder">
-              <span>💬</span>
-              <span>WhatsApp</span>
-            </button>
-          </div>
+        <div class="step-adjust-grid">
+          <button type="button" class="step-btn step-neg" data-delta="-100">-100</button>
+          <button type="button" class="step-btn step-neg" data-delta="-50">-50</button>
+          <button type="button" class="step-btn step-neg" data-delta="-10">-10</button>
+          <button type="button" class="step-btn step-pos" data-delta="10">+10</button>
+          <button type="button" class="step-btn step-pos" data-delta="50">+50</button>
+          <button type="button" class="step-btn step-pos" data-delta="100">+100</button>
+        </div>
 
-          <!-- MediaRecorder Greeting Section (Ramesh's own recorded voice) -->
-          <div class="owner-greeting-section">
-            <div>
-              <strong style="font-size: 15px;">Owner Voice Greeting</strong>
-              <div style="font-size: 13px; color: var(--text-muted);" id="greetingStatusText">
-                "Namaskara, naan Ramesh Kirana dinda..."
-              </div>
-            </div>
-            <div style="display: flex; gap: 6px;">
-              <button class="greeting-btn" id="btnPlayGreeting" title="Play greeting">▶ Play</button>
-              <button class="greeting-btn" id="btnRecordGreeting" title="Record greeting">● Record</button>
-            </div>
+        <div class="voice-input-row">
+          <input type="number" id="editTxAmountInput" class="optional-input" min="1" placeholder="Optional numeric amount">
+          <button type="button" class="voice-fill-btn" id="btnVoiceEditAmount">🎙️ Speak Amt</button>
+        </div>
+
+        <input type="text" id="editTxNoteInput" class="optional-input" placeholder="Optional item/note">
+
+        <button type="button" class="big-action-btn big-btn-jama" id="btnSaveEditedTx">
+          <span>✓ Save Changes</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Phone Number Sheet (Big Numeric Keypad + "Number Bolo" + Skip) -->
+    <div class="action-modal-overlay" id="phoneCaptureModal" role="dialog" aria-modal="true" aria-labelledby="phoneModalTitle">
+      <div class="action-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <div class="sheet-customer-name" id="phoneModalTitle">Phone Number</div>
+            <div class="sheet-customer-meta" id="phoneModalSubtitle">For reminders &amp; WhatsApp</div>
           </div>
+          <button type="button" class="sheet-close-btn" id="phoneModalCloseBtn" aria-label="Close">✕</button>
+        </div>
+
+        <div class="phone-display-box">
+          <span id="phoneDigitsDisplay" class="phone-digits-text">_ _ _ _ _  _ _ _ _ _</span>
+          <button type="button" class="voice-fill-btn" id="btnVoicePhoneNumber">🎙️ Number Bolo</button>
+        </div>
+
+        <div class="keypad-grid" id="phoneKeypad">
+          <button type="button" class="keypad-btn" data-key="1">1</button>
+          <button type="button" class="keypad-btn" data-key="2">2</button>
+          <button type="button" class="keypad-btn" data-key="3">3</button>
+          <button type="button" class="keypad-btn" data-key="4">4</button>
+          <button type="button" class="keypad-btn" data-key="5">5</button>
+          <button type="button" class="keypad-btn" data-key="6">6</button>
+          <button type="button" class="keypad-btn" data-key="7">7</button>
+          <button type="button" class="keypad-btn" data-key="8">8</button>
+          <button type="button" class="keypad-btn" data-key="9">9</button>
+          <button type="button" class="keypad-btn keypad-util" data-key="clear">Clear</button>
+          <button type="button" class="keypad-btn" data-key="0">0</button>
+          <button type="button" class="keypad-btn keypad-util" data-key="back">⌫</button>
+        </div>
+
+        <div class="confirm-actions-row">
+          <button type="button" class="big-confirm-btn btn-confirm-yes" id="btnSavePhone">
+            <strong>Save Number</strong>
+          </button>
+          <button type="button" class="big-confirm-btn btn-confirm-no" id="btnSkipPhone">
+            <strong>Skip</strong>
+          </button>
         </div>
       </div>
     </div>
 
-    <!-- Voice Readback & Confirmation Safety Gate (Zero Typing, Prevents Wrong Entries) -->
-    <div class="action-modal-overlay voice-confirm-overlay" id="voiceConfirmModal" role="dialog" aria-modal="true">
-      <div class="action-sheet confirm-sheet">
+    <!-- Voice Readback & Confirmation Safety Gate Sheet (Spotlight Style) -->
+    <div class="action-modal-overlay voice-confirm-overlay spotlight-modal" id="voiceConfirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitleText">
+      <div class="action-sheet confirm-sheet spotlight-capsule">
         <div class="sheet-handle"></div>
         <div class="sheet-header">
           <div>
             <div class="confirm-modal-title">
               <span class="pulse-indicator"></span>
-              <span>Voice Verification Gate</span>
+              <span id="confirmModalTitleText">Voice Verification Gate</span>
             </div>
             <div class="confirm-modal-subtitle" id="confirmModalSubtitle">
               ಧ್ವನಿ ಪರಿಶೀಲನೆ • ध्वनि सत्यापन
             </div>
           </div>
-          <button class="sheet-close-btn" id="confirmCloseBtn" aria-label="Cancel">✕</button>
+          <button type="button" class="sheet-close-btn" id="confirmCloseBtn" aria-label="Cancel">✕</button>
         </div>
 
-        <!-- 1. What was heard (Raw Transcript Display) -->
         <div class="heard-transcript-box">
-          <div class="heard-label">
-            <span>🗣️ HEARD / ಕೇಳಿಸಿದ್ದು / सुना गया:</span>
-          </div>
-          <div class="heard-text" id="confirmHeardText">
-            "Sunita ne 340 ka saaman liya, Sunday tak dega."
-          </div>
+          <div class="heard-label"><span>🗣️ HEARD / ಕೇಳಿಸಿದ್ದು / सुना गया:</span></div>
+          <div class="heard-text" id="confirmHeardText"></div>
         </div>
 
-        <!-- 2. Readback Breakdown Grid (Name, Amount at 28px bold, Date, Type) -->
         <div class="confirm-details-grid">
           <div class="confirm-detail-card">
             <span class="detail-label">Customer / ಗ್ರಾಹಕ</span>
@@ -252,37 +495,35 @@
           </div>
           <div class="confirm-detail-card">
             <span class="detail-label">Promised Date / ದಿನಾಂಕ</span>
-            <span class="detail-val-date" id="confirmDueDate">Sunday (ಭಾನುವಾರ)</span>
+            <span class="detail-val-date" id="confirmDueDate">Sunday</span>
           </div>
           <div class="confirm-detail-card">
             <span class="detail-label">Action / ನಮೂದು</span>
-            <span class="detail-val-type" id="confirmActionType">🔴 Udhaar (ಉದ್ಧಾರ)</span>
+            <span class="detail-val-type" id="confirmActionType">🔴 Udhaar</span>
           </div>
         </div>
 
-        <!-- 3. Spoken Prompt Indicator Banner -->
+        <div class="soft-limit-banner" id="confirmSoftLimitAlert" style="display: none;"></div>
+
         <div class="confirm-voice-prompt" id="confirmVoicePrompt">
           <div class="speaker-icon-anim">🔊</div>
           <div class="prompt-text-wrap">
-            <div class="prompt-main" id="confirmSpokenText">
-              "सुनीता, 340 रुपये, रविवार तक। क्या जोड़ दें? बोलिए 'हाँ'।"
-            </div>
+            <div class="prompt-main" id="confirmSpokenText"></div>
             <div class="prompt-sub" id="confirmSubHint">
               Say <strong>"Haan"</strong> or tap below to save. Otherwise nothing is saved.
             </div>
           </div>
         </div>
 
-        <!-- 4. Tactile Touch Targets >= 56px: Affirmative (Haan) vs Abort (Nahi) -->
         <div class="confirm-actions-row">
-          <button class="big-confirm-btn btn-confirm-yes" id="btnConfirmYes">
+          <button type="button" class="big-confirm-btn btn-confirm-yes" id="btnConfirmYes">
             <span class="confirm-btn-icon">✓</span>
             <span class="confirm-btn-text">
               <strong>हाँ / Yes / ಸರಿ</strong>
               <small>Save to Khata</small>
             </span>
           </button>
-          <button class="big-confirm-btn btn-confirm-no" id="btnConfirmNo">
+          <button type="button" class="big-confirm-btn btn-confirm-no" id="btnConfirmNo">
             <span class="confirm-btn-icon">✕</span>
             <span class="confirm-btn-text">
               <strong>नहीं / Cancel / ಬೇಡ</strong>
@@ -293,33 +534,62 @@
       </div>
     </div>
 
-    <!-- Disambiguation Modal: Two customers with the same name -->
-    <div class="action-modal-overlay disambiguation-overlay" id="disambiguationModal" role="dialog" aria-modal="true">
-      <div class="action-sheet disambiguation-sheet">
+    <!-- Explicit Confirmation Dialog for Delete / Clear All / Advance Overpayment -->
+    <div class="action-modal-overlay voice-confirm-overlay" id="confirmActionModal" role="dialog" aria-modal="true" aria-labelledby="confirmActionTitle">
+      <div class="action-sheet confirm-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div class="confirm-modal-title" id="confirmActionTitle">Confirm Action</div>
+          <button type="button" class="sheet-close-btn" id="confirmActionCloseBtn" aria-label="Cancel">✕</button>
+        </div>
+        <p class="confirm-dialog-msg" id="confirmActionMsg"></p>
+        <div class="confirm-actions-row">
+          <button type="button" class="big-confirm-btn btn-confirm-yes" id="btnConfirmActionProceed">
+            <strong id="btnConfirmActionLabel">Yes, Confirm</strong>
+          </button>
+          <button type="button" class="big-confirm-btn btn-confirm-no" id="btnConfirmActionCancel">
+            <strong>Cancel</strong>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recently Deleted (30-Day Recovery Drawer) -->
+    <div class="action-modal-overlay" id="trashModal" role="dialog" aria-modal="true" aria-labelledby="trashModalTitle">
+      <div class="action-sheet">
         <div class="sheet-handle"></div>
         <div class="sheet-header">
           <div>
-            <div class="disambig-title">
-              <span>👥 Which Sunita?</span>
-            </div>
-            <div class="disambig-subtitle" id="disambigSubtitle">
-              कौन सी सुनीता? पाटिल या नाईक?
-            </div>
+            <div class="sheet-customer-name" id="trashModalTitle">Recently Deleted (30 Days)</div>
+            <div class="sheet-customer-meta">Soft-deleted items stay recoverable for 30 days</div>
           </div>
-          <button class="sheet-close-btn" id="disambigCloseBtn" aria-label="Cancel">✕</button>
+          <button type="button" class="sheet-close-btn" id="trashCloseBtn" aria-label="Close">✕</button>
+        </div>
+        <div class="timeline-list" id="trashItemsList"></div>
+        <div class="sheet-danger-row" style="margin-top: 8px;">
+          <button type="button" class="sheet-danger-btn" id="btnClearAllSoft">🗑️ Clear All Khata (Requires Confirmation)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Disambiguation Modal: Two customers with the same name (Spotlight Style) -->
+    <div class="action-modal-overlay disambiguation-overlay spotlight-modal" id="disambiguationModal" role="dialog" aria-modal="true">
+      <div class="action-sheet disambiguation-sheet spotlight-capsule">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <div class="disambig-title" id="disambigTitle">👥 Which one?</div>
+            <div class="disambig-subtitle" id="disambigSubtitle"></div>
+          </div>
+          <button type="button" class="sheet-close-btn" id="disambigCloseBtn" aria-label="Cancel">✕</button>
         </div>
 
         <div class="disambig-voice-prompt">
           <div class="speaker-icon-anim">🔊</div>
-          <div class="disambig-prompt-text" id="disambigSpokenText">
-            "Which Sunita, Patil or Naik? Say 'Patil' or 'Naik' or tap below:"
-          </div>
+          <div class="disambig-prompt-text" id="disambigSpokenText"></div>
         </div>
 
-        <!-- 2 Big Touch Targets for Candidates (Touch target >= 56px) -->
-        <div class="disambig-candidates-list" id="disambigCandidatesList">
-          <!-- Populated dynamically via JS -->
-        </div>
+        <div class="disambig-candidates-list" id="disambigCandidatesList"></div>
       </div>
     </div>
 
@@ -329,44 +599,40 @@
         <div class="sheet-handle"></div>
         <div class="sheet-header">
           <div>
-            <div class="reminder-modal-title">
-              <span>🌸 Neighbour Polite Reminder</span>
-            </div>
-            <div class="reminder-modal-subtitle" id="reminderModalSubtitle">
-              Sunita Patil • In her language (ಕನ್ನಡ)
-            </div>
+            <div class="reminder-modal-title">🌸 Neighbour Polite Reminder</div>
+            <div class="reminder-modal-subtitle" id="reminderModalSubtitle"></div>
           </div>
-          <button class="sheet-close-btn" id="reminderPreviewCloseBtn" aria-label="Close">✕</button>
+          <button type="button" class="sheet-close-btn" id="reminderPreviewCloseBtn" aria-label="Close">✕</button>
         </div>
 
-        <!-- Ramesh Personal Voice Status Pill -->
         <div class="neighbor-voice-badge">
           <span class="badge-icon">🎙️</span>
-          <span class="badge-text" id="reminderVoiceBadgeText">Ramesh's Warm Voice Preview • Gentle & Polite</span>
+          <span class="badge-text" id="reminderVoiceBadgeText">Ramesh's Warm Voice Preview • Gentle &amp; Polite</span>
         </div>
 
-        <!-- Gentle Spoken Script Card -->
         <div class="polite-script-card">
           <div class="script-label">SPOKEN SCRIPT / ಹೇಳುವ ಮಾತು:</div>
-          <div class="script-body" id="reminderScriptBody">
-            "ನಮಸ್ಕಾರ ಸುನಿತಾ ಅವರೇ, ನಾನು ನಿಮ್ಮ ರಮೇಶ್ ಕಿರಾಣಾ ಅಂಗಡಿಯಿಂದ. ನಿಮ್ಮ ಕಿರಾಣಾ ಉದ್ಧಾರ ₹140 ಆಗಿದೆ. ಬಿಡುವಾದಾಗ ಅಂಗಡಿಗೆ ಬಂದು ಕೊಡಿ, ಪರವಾಗಿಲ್ಲ. ಧನ್ಯವಾದಗಳು."
-          </div>
+          <div class="script-body" id="reminderScriptBody"></div>
         </div>
 
-        <!-- Actions: Play Gentle Audio & Send WhatsApp -->
+        <!-- UPI QR / Set Up UPI Section -->
+        <div class="upi-qr-section" id="reminderUpiBox">
+          <!-- Dynamically populated: either "Set up UPI" banner or scannable SVG QR + upi://pay link -->
+        </div>
+
         <div class="reminder-preview-actions">
-          <button class="big-action-btn btn-play-polite" id="btnPlayPoliteReminder">
+          <button type="button" class="big-action-btn btn-play-polite" id="btnPlayPoliteReminder">
             <span style="font-size: 24px;">▶</span>
             <span>
               <strong>Play Polite Reminder</strong>
               <small>Never feels like a robot</small>
             </span>
           </button>
-          <button class="big-action-btn btn-wa-polite" id="btnSendWhatsAppPolite">
+          <button type="button" class="big-action-btn btn-wa-polite" id="btnSendWhatsAppPolite">
             <span style="font-size: 24px;">💬</span>
             <span>
               <strong>WhatsApp</strong>
-              <small>Send to Sunita</small>
+              <small id="btnWaSubtext">Send reminder</small>
             </span>
           </button>
         </div>
@@ -377,24 +643,176 @@
     <div class="noisy-shop-banner" id="noisyShopBanner" style="display: none;">
       <div class="noisy-shop-header">
         <span>📢 Shop noisy? 1-Tap quick actions (Never type):</span>
-        <button class="noisy-close-btn" id="noisyCloseBtn" aria-label="Close noisy banner">✕</button>
+        <button type="button" class="noisy-close-btn" id="noisyCloseBtn" aria-label="Close noisy banner">✕</button>
       </div>
-      <div class="noisy-shop-buttons">
-        <button class="noisy-chip" onclick="voiceEngine.handleNoisyQuickAction('Sunita Patil', 100, 'udhaar')">+₹100 Udhaar</button>
-        <button class="noisy-chip" onclick="voiceEngine.handleNoisyQuickAction('Sunita Patil', 200, 'udhaar')">+₹200 Udhaar</button>
-        <button class="noisy-chip" onclick="voiceEngine.handleNoisyQuickAction('Sunita Patil', 100, 'jama')">✓ ₹100 Jama</button>
-        <button class="noisy-chip" onclick="voiceEngine.handleNoisyQuickAction('Sunita Patil', 200, 'jama')">✓ ₹200 Jama</button>
-        <button class="noisy-chip noisy-mic-retry" onclick="voiceEngine.toggle()">🎙️ Try Mic Again</button>
+      <div class="noisy-shop-buttons" id="noisyShopButtons"></div>
+    </div>
+
+    <!-- 10-Second Undo Toast -->
+    <div class="undo-toast" id="undoToast" role="status" aria-live="polite">
+      <span id="undoToastText">Saved</span>
+      <button type="button" class="undo-btn" id="undoBtn">UNDO</button>
+    </div>
+
+    <!-- Aaj Ka Hisab Modal (Daily Summary + Top 3 Overdue) -->
+    <div class="action-modal-overlay" id="hisabModal" role="dialog" aria-modal="true" aria-labelledby="hisabModalTitle">
+      <div class="action-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <div class="sheet-customer-name" id="hisabModalTitle">आज का हिसाब / Aaj Ka Hisab</div>
+            <div class="sheet-customer-meta" id="hisabDateMeta">Today's collections &amp; pending overview</div>
+          </div>
+          <button type="button" class="sheet-close-btn" id="hisabCloseBtn" aria-label="Close">✕</button>
+        </div>
+
+        <div class="confirm-details-grid">
+          <div class="confirm-detail-card">
+            <span class="detail-label">Today Udhaar Given</span>
+            <span class="detail-val-amount" style="color: var(--status-late);" id="hisabTodayUdhaar">₹0</span>
+          </div>
+          <div class="confirm-detail-card highlight-card">
+            <span class="detail-label">Today Vasool (Jama)</span>
+            <span class="detail-val-amount" id="hisabTodayJama">₹0</span>
+          </div>
+          <div class="confirm-detail-card">
+            <span class="detail-label">New Customers Today</span>
+            <span class="detail-val-customer" id="hisabNewCusts">0</span>
+          </div>
+          <div class="confirm-detail-card">
+            <span class="detail-label">Total Pending</span>
+            <span class="detail-val-customer" id="hisabTotalPending">₹0</span>
+          </div>
+        </div>
+
+        <section class="timeline-section" aria-label="Top 3 Overdue">
+          <div class="timeline-header">
+            <h3>Top 3 Overdue</h3>
+            <button type="button" class="timeline-speak-btn" id="btnSpeakHisab">🔊 Read Summary</button>
+          </div>
+          <div class="timeline-list" id="hisabTopOverdueList"></div>
+        </section>
       </div>
     </div>
 
-    <!-- 5-Second Undo Toast for Safety -->
-    <div class="undo-toast" id="undoToast">
-      <span id="undoToastText">Sunita: ₹250 Udhaar added</span>
-      <button class="undo-btn" id="undoBtn">UNDO (ರದ್ದು)</button>
+    <!-- UPI Setup, Soft Credit Limit & Backup Hub Modal -->
+    <div class="action-modal-overlay" id="settingsBackupModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="action-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <div class="sheet-customer-name" id="settingsModalTitle">Shop UPI, Alerts &amp; Backup</div>
+            <div class="sheet-customer-meta">All data stays private on your device</div>
+          </div>
+          <button type="button" class="sheet-close-btn" id="settingsCloseBtn" aria-label="Close">✕</button>
+        </div>
+
+        <!-- 1. One-Time UPI Setup -->
+        <section class="timeline-section" aria-label="UPI Setup">
+          <div class="timeline-header">
+            <h3>Shop UPI Payment Setup</h3>
+            <button type="button" class="timeline-speak-btn" id="btnScanUpiQr">📷 Scan My QR</button>
+          </div>
+
+          <div id="qrScannerContainer" class="qr-scanner-box" style="display: none;">
+            <video id="qrVideoPreview" playsinline muted class="qr-video"></video>
+            <div class="voice-input-row" style="margin-top: 8px;">
+              <label class="tool-pill-btn" style="flex:1; text-align:center;">
+                🖼️ Upload QR Photo
+                <input type="file" id="qrImageUpload" accept="image/*" style="display:none;">
+              </label>
+              <button type="button" class="tool-pill-btn" id="btnStopQrScan">Stop Camera</button>
+            </div>
+            <div id="qrScanStatus" class="tx-meta" style="margin-top: 4px;"></div>
+          </div>
+
+          <div class="form-field-block">
+            <label class="detail-label" for="upiIdInput">UPI ID (format: name@handle)</label>
+            <input type="text" id="upiIdInput" class="optional-input" placeholder="e.g. rameshkirana@okaxis">
+          </div>
+          <div class="form-field-block">
+            <label class="detail-label" for="upiPayeeInput">Shop / Payee Name</label>
+            <input type="text" id="upiPayeeInput" class="optional-input" value="Ramesh Kirana">
+          </div>
+
+          <div class="upi-preview-card" id="upiConfigPreviewBox">
+            <span class="tx-meta">Enter a valid UPI ID (name@handle) or enable Demo Mode to preview.</span>
+          </div>
+
+          <div class="voice-input-row" style="justify-content: space-between;">
+            <label class="demo-mode-toggle">
+              <input type="checkbox" id="toggleUpiDemoMode">
+              <span>Demo Mode (Preview sample UPI QR)</span>
+            </label>
+            <button type="button" class="tool-pill-btn tool-pill-primary" id="btnSaveUpiSettings">✓ Save UPI</button>
+          </div>
+        </section>
+
+        <!-- 2. Soft Credit-Limit Alert Threshold -->
+        <section class="timeline-section" aria-label="Credit Limit Threshold">
+          <div class="timeline-header">
+            <h3>Soft Credit Alert Limit (Non-blocking)</h3>
+          </div>
+          <div class="preset-chips-row" id="creditLimitPresets">
+            <button type="button" class="preset-chip" data-limit="1000">₹1,000</button>
+            <button type="button" class="preset-chip" data-limit="2000">₹2,000</button>
+            <button type="button" class="preset-chip" data-limit="3000">₹3,000</button>
+            <button type="button" class="preset-chip" data-limit="5000">₹5,000</button>
+          </div>
+          <div class="voice-input-row">
+            <input type="number" id="creditLimitInput" class="optional-input" min="100" step="100" value="2000">
+            <button type="button" class="voice-fill-btn" id="btnSaveCreditLimit">Save Limit</button>
+          </div>
+        </section>
+
+        <!-- 3. Lossless JSON Backup & Import Preview -->
+        <section class="timeline-section" aria-label="Backup and Restore">
+          <div class="timeline-header">
+            <h3>Backup &amp; Restore Khata</h3>
+            <span class="tx-meta" id="lastBackupLabel">Not backed up yet</span>
+          </div>
+
+          <div class="dual-action-row">
+            <button type="button" class="reminder-btn" id="btnExportBackup">⬇️ Export JSON</button>
+            <button type="button" class="reminder-btn btn-wa" id="btnShareBackupWa">💬 Share Summary</button>
+          </div>
+
+          <label class="tool-pill-btn" style="text-align: center; display: block; padding-top: 10px;">
+            ⬆️ Choose Backup JSON File to Import
+            <input type="file" id="importBackupFile" accept="application/json,.json" style="display: none;">
+          </label>
+
+          <div id="importPreviewBox" class="upi-preview-card" style="display: none;">
+            <div id="importPreviewText" style="font-weight: 700; font-size: 15px;"></div>
+            <div class="confirm-actions-row" style="margin-top: 10px;">
+              <button type="button" class="big-confirm-btn btn-confirm-yes" id="btnConfirmImportBackup">
+                <strong>Restore Backup</strong>
+              </button>
+              <button type="button" class="big-confirm-btn btn-confirm-no" id="btnCancelImportBackup">
+                <strong>Cancel</strong>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Pending Offline Voice Queue Modal -->
+    <div class="action-modal-overlay" id="pendingQueueModal" role="dialog" aria-modal="true" aria-labelledby="pendingQueueTitle">
+      <div class="action-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <div class="sheet-customer-name" id="pendingQueueTitle">Offline Pending Voice Queue</div>
+            <div class="sheet-customer-meta">Recorded offline in IndexedDB — process once online</div>
+          </div>
+          <button type="button" class="sheet-close-btn" id="pendingQueueCloseBtn" aria-label="Close">✕</button>
+        </div>
+        <div class="timeline-list" id="pendingQueueList"></div>
+      </div>
     </div>
   </div>
 
-  <script src="app.js?v=20261130_features_4"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
